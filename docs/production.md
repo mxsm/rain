@@ -145,3 +145,5 @@ kubectl apply --dry-run=client --validate=false -f deploy/kubernetes/rain.yaml
 ```
 
 Testcontainers runs the MySQL 8.4 and PostgreSQL 16 integration suites when Docker is available.
+
+A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
