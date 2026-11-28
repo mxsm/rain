@@ -92,6 +92,11 @@ public final class UidClientBuilder {
         return this;
     }
 
+    public UidClientBuilder setMaxCacheEntries(int maxCacheEntries) {
+        this.config.setMaxCacheEntries(maxCacheEntries);
+        return this;
+    }
+
     public UidClientBuilder setResolveSegmentIdentity(boolean enabled) {
         this.config.setResolveSegmentIdentity(enabled);
         return this;

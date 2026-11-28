@@ -53,6 +53,10 @@ public class Segment {
         }
     }
 
+    boolean hasUnusedIds() {
+        return increment.get() < length;
+    }
+
     public boolean isOk() {
         return isOk;
     }

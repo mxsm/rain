@@ -4,6 +4,8 @@ Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 18 wri
 
 A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
 
+`RAIN_UID_SEGMENT_MAX_CACHE_ENTRIES` limits resident panels and aliases separately (default 1024 each). Eviction follows insertion order. An active call may finish with its original panel. Unused reservations and late deliveries on a retired panel are discarded. Monitor `rain.uid.segment.cache.*` gauges and database reservation rates when sizing the caches.
+
 ## Runtime Model
 
 - Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`.

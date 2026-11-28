@@ -14,6 +14,8 @@ A segment cache miss uses one monotonic wait budget across lock acquisition, seg
 
 Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.
 
+`setMaxCacheEntries(n)` limits resident panels and aliases separately (default 1024 each). Read `segmentCacheStats()` for current sizes, evictions and discarded segments.
+
 ## Remote Mode
 
 Remote mode is the default. The SDK calls Rain server APIs and supports endpoint round-robin, failure failover, timeouts, finite retries, token headers, and graceful shutdown.

@@ -1,7 +1,6 @@
 package com.github.mxsm.rain.uid.core.segment;
 
 import com.github.mxsm.rain.uid.core.SegmentUidGenerator;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -11,28 +10,39 @@ import java.util.function.Function;
  */
 public abstract class AbstractSegmentUidGenerator implements SegmentUidGenerator {
 
-    private SegmentUidGeneratorCache uidGenerateCache;
+    private final SegmentUidGeneratorCacheDefaultImpl uidGenerateCache;
 
     private final int cacheSize;
     private final Function<String, String> identityLookup;
-    private final ConcurrentHashMap<String, String> aliases = new ConcurrentHashMap<>();
+    private final BoundedCache<String> aliases;
+    private final int maxEntries;
 
     public AbstractSegmentUidGenerator(int cacheSize) {
         this(cacheSize, null);
     }
 
     protected AbstractSegmentUidGenerator(int cacheSize, Function<String, String> identityLookup) {
+        this(cacheSize, identityLookup, SegmentUidGeneratorCacheDefaultImpl.DEFAULT_MAX_ENTRIES);
+    }
+
+    protected AbstractSegmentUidGenerator(int cacheSize, Function<String, String> identityLookup, int maxEntries) {
+        this.aliases = new BoundedCache<>(maxEntries, ignored -> {});
+        this.maxEntries = maxEntries;
         this.identityLookup = identityLookup;
-        this.uidGenerateCache = new SegmentUidGeneratorCacheDefaultImpl();
+        this.uidGenerateCache = new SegmentUidGeneratorCacheDefaultImpl(maxEntries);
         this.cacheSize = cacheSize;
     }
 
     @Override
     public long getUID(String bizCode) {
-        String key = identityLookup == null ? bizCode : aliases.computeIfAbsent(bizCode, identityLookup);
+        String key = identityLookup == null ? bizCode : aliases.getOrLoad(bizCode, identityLookup);
         long uid = uidGenerateCache.getUidFromCacheOrElse(key,
             () -> createSegmentPanel(bizCode, this.cacheSize));
         return uid;
+    }
+
+    public SegmentCacheStats cacheStats() {
+        return uidGenerateCache.stats(maxEntries, aliases);
     }
 
     public abstract SegmentPanel createSegmentPanel(String bizCode, int segmentNum);
