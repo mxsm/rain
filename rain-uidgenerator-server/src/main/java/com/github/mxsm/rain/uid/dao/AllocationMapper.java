@@ -5,6 +5,8 @@ import org.apache.ibatis.annotations.Param;
 
 interface AllocationMapper {
 
+    Long findId(@Param("bizCode") String bizCode);
+
     void insertAllocation(@Param("alloc") AllocationEntity allocation);
 
     AllocationEntity lockAllocation(@Param("bizCode") String bizCode);

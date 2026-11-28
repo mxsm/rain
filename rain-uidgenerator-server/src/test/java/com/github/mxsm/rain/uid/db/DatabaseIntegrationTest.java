@@ -121,6 +121,27 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
+    void sdkUsesTheExactRegisteredBusinessNameAcrossBothHttpRoutes() {
+        String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
+        allocations.registerBizCode("path-prefix", 10);
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2).setThreshold(0).build();
+        try {
+            for (String key : List.of("path-prefix west", "path-prefix?west", "path-prefix#west",
+                "path-prefix%20", "path-prefix中文", "path-prefix/west", "path-prefix\\west", "..")) {
+                allocations.registerBizCode(key, 10);
+                assertEquals(1L, client.getSegmentUid(key));
+                long reservationStart = cursor(key);
+                assertTrue(reservationStart > 1);
+                assertEquals(reservationStart, client.getSegmentUid(key, false));
+                assertEquals(reservationStart + 20, cursor(key));
+                assertEquals(1L, cursor("path-prefix"));
+            }
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
     void advancesLargeStepsAndRollsBackAnOverflow() {
         allocations.registerBizCode("large", Integer.MAX_VALUE);
         List<Segment> segments = allocations.getSegments("large", 2);
@@ -261,23 +282,30 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
-    void sdkUsesTheExactRegisteredBusinessNameAcrossBothHttpRoutes() {
+    void equivalentDatabaseKeysUseOneInitialReservationPerCache() throws Exception {
+        String name = "identity-cafe";
+        allocations.registerBizCode(name, 500);
+        allocations.registerBizCode("identity-other", 500);
+        List<String> aliases = List.of(name, "IDENTITY-CAFE", "identity-café", "identity-cafe  ");
+        var call = new java.util.concurrent.atomic.AtomicInteger();
+        var generator = application.getBean(com.github.mxsm.rain.uid.core.SegmentUidGenerator.class);
+        var ids = concurrently(16, () -> generator.getUID(aliases.get(call.getAndIncrement() % aliases.size())));
+        assertEquals(16, new java.util.HashSet<>(ids).size());
+        int capacity = application.getBean(com.github.mxsm.rain.uid.config.SegmentUidGeneratorConfig.class).getCacheSize();
+        long initial = 1L + capacity * 500L;
+        assertEquals(initial, cursor(name));
+        assertNotEquals(allocations.allocationId(name), allocations.allocationId("identity-other"));
+
         String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
-        allocations.registerBizCode("path-prefix", 10);
-        UidClient client = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2).setThreshold(0).build();
+        UidClient sdk = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2)
+            .setThreshold(0).setResolveSegmentIdentity(true).build();
         try {
-            for (String key : List.of("path-prefix west", "path-prefix?west", "path-prefix#west",
-                "path-prefix%20", "path-prefix中文", "path-prefix/west", "path-prefix\\west", "..")) {
-                allocations.registerBizCode(key, 10);
-                assertEquals(1L, client.getSegmentUid(key));
-                long reservationStart = cursor(key);
-                assertTrue(reservationStart > 1);
-                assertEquals(reservationStart, client.getSegmentUid(key, false));
-                assertEquals(reservationStart + 20, cursor(key));
-                assertEquals(1L, cursor("path-prefix"));
+            for (int i = 0; i < aliases.size(); i++) {
+                assertEquals(initial + i, sdk.getSegmentUid(aliases.get(i), false));
             }
+            assertEquals(initial + 1000, cursor(name));
         } finally {
-            client.shutdown();
+            sdk.shutdown();
         }
     }
 

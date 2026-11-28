@@ -42,6 +42,7 @@ public class DefaultSnowflakeServerUidGeneratorImpl extends AbstractSnowflakeUid
 
     @PostConstruct
     private void init() {
+        validateClockAtStartup();
         Long requested = requestedWorker();
         long maximum = Optional.ofNullable(config.getManagedMaxId()).orElse(getBitsAllocator().getMaxMachineId());
         validateMachineId(maximum);
