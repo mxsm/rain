@@ -150,11 +150,11 @@ public class SegmentPanel {
         if (currentSegment != null && currentSegment.isOk()) {
             remaining++;
         }
-        if ((remaining * 100) / capacity > threshold) {
+        if (remaining >= capacity || (remaining * 100L) / capacity > threshold) {
             return;
         }
         if (refillInProgress.compareAndSet(false, true)) {
-            int segmentNum = Math.max(1, capacity - remaining);
+            int segmentNum = capacity - remaining;
             try {
                 listener.listener(this, segmentNum);
             } catch (RuntimeException ex) {

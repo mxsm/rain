@@ -3,9 +3,12 @@ package com.github.mxsm.rain.uid.client;
 import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
 import com.github.mxsm.rain.uid.client.exception.ClientValidationException;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.ProtocolException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +16,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import javax.net.ssl.SSLHandshakeException;
 
 /**
  * Shared HTTP/2-capable requester with endpoint failover.
@@ -21,8 +24,6 @@ import java.util.concurrent.atomic.AtomicLong;
 public class Http2Requester {
 
     private static final Map<Duration, HttpClient> CLIENTS = new ConcurrentHashMap<>();
-
-    private static final Map<URI, AtomicLong> UNHEALTHY_UNTIL_NANOS = new ConcurrentHashMap<>();
 
     private Http2Requester() {
     }
@@ -32,14 +33,19 @@ public class Http2Requester {
     }
 
     public static String executeGET(Config config, String path, Map<String, String> params) {
-        return execute(config, "GET", path, params);
+        return execute(config, "GET", path, params, true);
     }
 
     public static String executePOST(Config config, String path) {
-        return execute(config, "POST", path, null);
+        return execute(config, "POST", path, null, false);
     }
 
-    private static String execute(Config config, String method, String path, Map<String, String> params) {
+    public static String executeReservationGET(Config config, String path, Map<String, String> params) {
+        return execute(config, "GET", path, params, false);
+    }
+
+    private static String execute(Config config, String method, String path, Map<String, String> params,
+        boolean readOnly) {
         List<URI> endpoints = config.getUidGeneratorServerUris();
         if (endpoints == null || endpoints.isEmpty()) {
             throw new ClientValidationException("At least one uid generator server URI is required");
@@ -49,7 +55,7 @@ public class Http2Requester {
         int startIndex = config.nextEndpointIndex(endpoints.size());
         ClientHttpRequestException lastError = null;
         for (int attempt = 0; attempt < attempts; attempt++) {
-            URI baseUri = selectEndpoint(endpoints, startIndex + attempt);
+            URI baseUri = selectEndpoint(config, endpoints, startIndex + attempt);
             URI uri = buildUri(baseUri, path, params);
             try {
                 HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(uri)
@@ -68,39 +74,43 @@ public class Http2Requester {
                 if (response.statusCode() == 200) {
                     return response.body();
                 }
-                markUnhealthy(baseUri, config.getFailurePenalty());
-                lastError = new ClientHttpRequestException(response.statusCode(), response.body());
+                int status = response.statusCode();
+                lastError = new ClientHttpRequestException(status, response.body());
+                if (status != 500 && status != 502 && status != 503 && status != 504) {
+                    throw lastError;
+                }
+                config.markEndpointUnhealthy(baseUri);
+                if (!readOnly) {
+                    throw lastError;
+                }
             } catch (IOException ex) {
-                markUnhealthy(baseUri, config.getFailurePenalty());
+                if (ex instanceof SSLHandshakeException || ex instanceof ProtocolException) {
+                    throw new ClientHttpRequestException("HTTP request failed: " + uri, ex);
+                }
+                config.markEndpointUnhealthy(baseUri);
+                boolean beforeConnect = ex instanceof ConnectException || ex instanceof HttpConnectTimeoutException;
+                if (!readOnly && !beforeConnect) {
+                    throw new ClientHttpRequestException("Allocation outcome unknown: " + uri, ex, true);
+                }
                 lastError = new ClientHttpRequestException("HTTP request failed: " + uri, ex);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                throw new ClientHttpRequestException("HTTP request interrupted: " + uri, ex);
+                throw new ClientHttpRequestException("HTTP request interrupted: " + uri, ex, !readOnly);
             }
             backoff(config, attempt, attempts);
         }
         throw lastError == null ? new ClientHttpRequestException("HTTP request failed") : lastError;
     }
 
-    private static URI selectEndpoint(List<URI> endpoints, int startIndex) {
+    private static URI selectEndpoint(Config config, List<URI> endpoints, int startIndex) {
         long now = System.nanoTime();
         for (int offset = 0; offset < endpoints.size(); offset++) {
             URI endpoint = endpoints.get(Math.floorMod(startIndex + offset, endpoints.size()));
-            AtomicLong unhealthyUntil = UNHEALTHY_UNTIL_NANOS.get(endpoint);
-            if (unhealthyUntil == null || unhealthyUntil.get() <= now) {
+            if (config.isEndpointHealthy(endpoint, now)) {
                 return endpoint;
             }
         }
         return endpoints.get(Math.floorMod(startIndex, endpoints.size()));
-    }
-
-    private static void markUnhealthy(URI endpoint, Duration penalty) {
-        Duration safePenalty = penalty == null ? Duration.ofSeconds(1) : penalty;
-        if (safePenalty.isZero() || safePenalty.isNegative()) {
-            return;
-        }
-        long until = System.nanoTime() + safePenalty.toNanos();
-        UNHEALTHY_UNTIL_NANOS.computeIfAbsent(endpoint, key -> new AtomicLong()).set(until);
     }
 
     private static void backoff(Config config, int attempt, int attempts) {

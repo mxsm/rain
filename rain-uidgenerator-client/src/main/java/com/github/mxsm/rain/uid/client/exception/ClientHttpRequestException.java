@@ -7,6 +7,17 @@ package com.github.mxsm.rain.uid.client.exception;
  */
 public class ClientHttpRequestException extends RuntimeException{
 
+    private boolean outcomeUnknown;
+
+    public ClientHttpRequestException(String message, Throwable cause, boolean outcomeUnknown) {
+        super(message, cause);
+        this.outcomeUnknown = outcomeUnknown;
+    }
+
+    public boolean isOutcomeUnknown() {
+        return outcomeUnknown;
+    }
+
     private int httpStatus;
     private String responseBody;
 
