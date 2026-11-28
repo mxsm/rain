@@ -40,7 +40,8 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
     private ExecutorService executorService;
 
     public SegmentUidGeneratorClientImpl(final Config config) {
-        super(config.getSegmentNum(), config.isResolveSegmentIdentity() ? name -> resolveIdentity(config, name) : null);
+        super(config.getSegmentNum(), config.isResolveSegmentIdentity() ? name -> resolveIdentity(config, name) : null,
+            config.getMaxCacheEntries());
         this.config = config;
         this.uidGeneratorServerUir = config.getUidGeneratorServerUir();
         this.threshold = config.getThreshold();

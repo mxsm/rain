@@ -22,6 +22,9 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
 
     private Config config;
 
+    private LocalSnowflakeState state;
+    private boolean closed;
+
     private boolean snowflakeUidFromRemote;
 
     public SnowflakeUidGeneratorClientImpl(Config config) {
@@ -31,7 +34,10 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
         this.snowflakeUidFromRemote = config.isSnowflakeUidFromRemote();
         if (!snowflakeUidFromRemote) {
             validateClockAtStartup();
-            super.getBitsAllocator().setMachineId(getMachineId());
+            long worker = getMachineId();
+            getBitsAllocator().setMachineId(worker);
+            state = LocalSnowflakeState.open(config.getSnowflakeStateDirectory(), worker, layoutKey());
+            initializeTimeWindow(state.reservedThrough(), state::reserve);
         }
     }
 
@@ -56,7 +62,21 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
      */
     @Override
     public long getUID() throws UidGenerateException {
-        return snowflakeUidFromRemote ? getUidFromRemote() : super.getUID();
+        return snowflakeUidFromRemote ? getUidFromRemote() : nextLocalId();
+    }
+
+    private synchronized long nextLocalId() {
+        if (closed) {
+            throw new UidUnavailableException(ErrorCode.WORKER_ID_UNAVAILABLE, "Offline Snowflake worker is closed");
+        }
+        return super.getUID();
+    }
+
+    public synchronized void shutdown() {
+        closed = true;
+        if (state != null) {
+            state.close();
+        }
     }
 
     public long getUidFromRemote() {

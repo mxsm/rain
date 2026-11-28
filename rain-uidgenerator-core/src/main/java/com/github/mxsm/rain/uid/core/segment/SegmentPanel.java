@@ -1,5 +1,6 @@
 package com.github.mxsm.rain.uid.core.segment;
 
+import java.util.concurrent.atomic.LongAdder;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.exception.UidUnavailableException;
 import java.util.List;
@@ -28,6 +29,7 @@ public class SegmentPanel {
 
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition stockChanged = lock.newCondition();
+    private LongAdder retiredDiscards;
     private boolean delivered;
     private long completedDeliveries;
 
@@ -167,6 +169,10 @@ public class SegmentPanel {
     public boolean addSegment(Segment segment) {
         lock.lock();
         try {
+            if (retiredDiscards != null) {
+                retiredDiscards.increment();
+                return false;
+            }
             if (segmentQueue.offer(segment)) {
                 delivered = true;
                 stockChanged.signalAll();
@@ -209,6 +215,21 @@ public class SegmentPanel {
             }
             refillInProgress.set(false);
             stockChanged.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    void discardUnused(LongAdder discarded) {
+        lock.lock();
+        try {
+            retiredDiscards = discarded;
+            discarded.add(segmentQueue.size());
+            segmentQueue.clear();
+            if (currentSegment != null && currentSegment.hasUnusedIds()) {
+                discarded.increment();
+            }
+            currentSegment = null;
         } finally {
             lock.unlock();
         }

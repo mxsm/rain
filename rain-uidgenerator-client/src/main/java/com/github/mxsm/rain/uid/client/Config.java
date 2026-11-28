@@ -1,6 +1,8 @@
 package com.github.mxsm.rain.uid.client;
 
+import com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,6 +31,16 @@ public class Config {
 
     private Long machineId;
 
+    private Path snowflakeStateDirectory = Path.of(System.getProperty("user.home"), ".rain", "snowflake");
+
+    public Path getSnowflakeStateDirectory() {
+        return snowflakeStateDirectory;
+    }
+
+    public void setSnowflakeStateDirectory(Path directory) {
+        snowflakeStateDirectory = java.util.Objects.requireNonNull(directory, "directory");
+    }
+
     private boolean container;
 
     private String podName;
@@ -53,6 +65,7 @@ public class Config {
     private int segmentNum = 16;
 
     private boolean resolveSegmentIdentity;
+    private int maxCacheEntries = SegmentUidGeneratorCacheDefaultImpl.DEFAULT_MAX_ENTRIES;
 
     //threshold of get segment from remote
     private int threshold = 30;
@@ -88,6 +101,7 @@ public class Config {
         this.uidGeneratorServerUris = List.copyOf(source.uidGeneratorServerUris);
         this.token = source.token;
         this.machineId = source.machineId;
+        this.snowflakeStateDirectory = source.snowflakeStateDirectory;
         this.container = source.container;
         this.podName = source.podName;
         this.maxBackwardMillis = source.maxBackwardMillis;
@@ -100,6 +114,7 @@ public class Config {
         this.segmentWaitTimeoutMillis = source.segmentWaitTimeoutMillis;
         this.segmentNum = source.segmentNum;
         this.resolveSegmentIdentity = source.resolveSegmentIdentity;
+        this.maxCacheEntries = source.maxCacheEntries;
         this.threshold = source.threshold;
         this.timestampBits = source.timestampBits;
         this.machineIdBits = source.machineIdBits;
@@ -108,6 +123,14 @@ public class Config {
         this.epoch = source.epoch;
         this.snowflakeUidFromRemote = source.snowflakeUidFromRemote;
         this.segmentUidFromRemote = source.segmentUidFromRemote;
+    }
+
+    public int getMaxCacheEntries() {
+        return maxCacheEntries;
+    }
+
+    public void setMaxCacheEntries(int maxCacheEntries) {
+        this.maxCacheEntries = maxCacheEntries;
     }
 
     public boolean isResolveSegmentIdentity() {

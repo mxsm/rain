@@ -14,6 +14,8 @@ A segment cache miss uses one monotonic wait budget across lock acquisition, seg
 
 Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.
 
+`setMaxCacheEntries(n)` limits resident panels and aliases separately (default 1024 each). Read `segmentCacheStats()` for current sizes, evictions and discarded segments.
+
 ## Remote Mode
 
 Remote mode is the default. The SDK calls Rain server APIs and supports endpoint round-robin, failure failover, timeouts, finite retries, token headers, and graceful shutdown.
@@ -92,6 +94,12 @@ UidClient client = UidClient.builder()
 ```
 
 The worker ID must be within the configured `machineIdBits` range. Invalid or missing worker IDs fail fast.
+
+### Offline worker restart state
+
+A local Snowflake generator exclusively locks one durable state file for its machine ID. The default directory is `${user.home}/.rain/snowflake`. Use `UidClient.builder().setSnowflakeStateDirectory(path)` to select the persistent volume for the worker. Reattach the same volume when the worker moves, and use identical bit counts, precision, epoch and epoch timezone. Call `shutdown()` to release ownership. Remote-only clients do not open state files.
+
+The file stores a checksummed upper timestamp before IDs are returned. A replacement instance reports `CLOCK_MOVED_BACKWARDS` until its clock passes the previous upper bound (up to one second ahead under normal clocks). Missing state may only be bootstrapped for an unused worker or after independently verifying the historical upper bound; never restart a reused worker on an empty volume. Damaged or incompatible records reject startup. Use a storage system with exclusive file locking and durable synchronous writes. Keep offline IDs disjoint from the server-managed range.
 
 ## Parsing Snowflake IDs
 

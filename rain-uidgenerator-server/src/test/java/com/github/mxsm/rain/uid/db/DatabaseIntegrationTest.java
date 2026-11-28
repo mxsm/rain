@@ -169,6 +169,31 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
+    void handoffRetainsCommittedWindowAndRejectsIncompatibleLayouts() {
+        var registry = application.getBean(SnowflakeWorkerRegistry.class);
+        String layout = jdbc.queryForObject("SELECT layout_key FROM rain_worker_registry_lock WHERE id = 1", String.class);
+        long worker = registry.claim(300L, null, 0, 1023, "first-generation", 15000);
+        assertEquals(-1, registry.bindLayout(worker, "first-generation", layout));
+        registry.reserveThrough(worker, "first-generation", 250);
+        // The first process may die immediately after committing without returning an ID.
+        jdbc.update("UPDATE rain_worker SET lease_until_ms = 0 WHERE worker_id = ?", worker);
+        registry.claim(worker, null, 0, 1023, "second-generation", 15000);
+        assertEquals(250, registry.bindLayout(worker, "second-generation", layout));
+        assertThrows(UidGenerateException.class, () -> registry.reserveThrough(worker, "first-generation", 260));
+        assertThrows(UidGenerateException.class, () -> registry.reserveThrough(worker, "second-generation", 249));
+        assertThrows(UidGenerateException.class, () -> registry.bindLayout(worker, "second-generation", "different-layout"));
+        registry.reserveThrough(worker, "second-generation", 300);
+        registry.reserveThrough(worker, "second-generation", 300);
+        assertEquals(300, registry.bindLayout(worker, "second-generation", layout));
+        application.getBean(TransactionTemplate.class).executeWithoutResult(outer -> {
+            registry.reserveThrough(worker, "second-generation", 350);
+            outer.setRollbackOnly();
+        });
+        assertEquals(350, registry.bindLayout(worker, "second-generation", layout));
+        registry.release(worker, "second-generation");
+    }
+
+    @Test
     void expiredOwnershipCannotRenewOrReleaseItsSuccessor() {
         var registry = application.getBean(SnowflakeWorkerRegistry.class);
         long id = registry.claim(223L, null, 0, 1023, "previous", 15000);

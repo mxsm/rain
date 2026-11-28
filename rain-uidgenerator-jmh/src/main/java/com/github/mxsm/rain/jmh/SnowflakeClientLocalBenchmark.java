@@ -38,11 +38,22 @@ public class SnowflakeClientLocalBenchmark {
 
     private UidClient uidClient;
 
+    private java.nio.file.Path stateDirectory;
+
+    @org.openjdk.jmh.annotations.TearDown
+    public void close() throws java.io.IOException {
+        uidClient.shutdown();
+        java.nio.file.Files.deleteIfExists(stateDirectory.resolve("worker-1.state"));
+        java.nio.file.Files.delete(stateDirectory);
+    }
+
     @Setup
-    public void init() {
+    public void init() throws java.io.IOException {
+        stateDirectory = java.nio.file.Files.createTempDirectory("rain-jmh-snowflake-");
         uidClient = UidClient.builder()
             .isSnowflakeUidFromRemote(false)
             .setMachineId(1)
+            .setSnowflakeStateDirectory(stateDirectory)
             .build();
     }
 

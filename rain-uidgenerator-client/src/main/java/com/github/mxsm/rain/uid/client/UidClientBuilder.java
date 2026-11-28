@@ -92,6 +92,11 @@ public final class UidClientBuilder {
         return this;
     }
 
+    public UidClientBuilder setMaxCacheEntries(int maxCacheEntries) {
+        this.config.setMaxCacheEntries(maxCacheEntries);
+        return this;
+    }
+
     public UidClientBuilder setResolveSegmentIdentity(boolean enabled) {
         this.config.setResolveSegmentIdentity(enabled);
         return this;
@@ -131,6 +136,11 @@ public final class UidClientBuilder {
 
     public UidClientBuilder setEpoch(String epoch) {
         this.config.setEpoch(epoch);
+        return this;
+    }
+
+    public UidClientBuilder setSnowflakeStateDirectory(java.nio.file.Path directory) {
+        config.setSnowflakeStateDirectory(directory);
         return this;
     }
 

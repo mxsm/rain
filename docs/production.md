@@ -4,6 +4,8 @@ Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 18 wri
 
 A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
 
+`RAIN_UID_SEGMENT_MAX_CACHE_ENTRIES` limits resident panels and aliases separately (default 1024 each). Eviction follows insertion order. An active call may finish with its original panel. Unused reservations and late deliveries on a retired panel are discarded. Monitor `rain.uid.segment.cache.*` gauges and database reservation rates when sizing the caches.
+
 ## Runtime Model
 
 - Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`.
@@ -17,6 +19,12 @@ All server instances in one UID domain must use the same database writer. Each s
 In non-container mode an optional `RAIN_UID_SNOWFLAKE_NODE_KEY` gives an instance a stable mapping independent of its listening address and port. Use a distinct key for each replica that needs a persistent mapping. With no key, the registry assigns a free worker. IPv4, IPv6 and dynamic HTTP ports do not affect selection. A worker allocated this way may change after restart. An explicit machine ID takes precedence over a logical key. The server-managed range defaults to all representable IDs. Set `RAIN_UID_SNOWFLAKE_MANAGED_MIN_ID` and `RAIN_UID_SNOWFLAKE_MANAGED_MAX_ID` consistently across replicas and reserve a disjoint range for offline SDK clients, which cannot participate in the database lease.
 
 V2 reserves all legacy numeric assignments. Before upgrading a shared worker domain, drain earlier binaries that do not check claims. To adopt an existing physical worker mapping set the node key to `legacy:<host_name>:<port>` using the values in `mxsm_snowfalke_node`, or set the explicit historical machine ID. When transferring the service to another writer, stop all owners, preserve `rain_worker` and the legacy mappings, then start the new owners. The lease limits overlapping owners. For a restart on an old worker, establish that its clock has progressed beyond the last timestamp issued by the former process.
+
+### Timestamp windows across worker handoff
+
+V3 stores the domain layout and each worker's inclusive last reserved timestamp in ticks relative to the configured epoch. The first owner binds the precision, resolved epoch and field widths for the writer. Every new owner must advance beyond the previous window; while waiting it returns `CLOCK_MOVED_BACKWARDS`. Window extension is durable before the first ID in it is returned and failure to extend stops issuance beyond that window. Normal generation reserves up to one second at a time.
+
+During the first upgrade, drain all generators that do not persist windows. Their past upper bound cannot be reconstructed; either verify their last issuing time before reusing the worker or select an unused worker. Transfer the registry lock row, worker records and high-water marks together when moving writers. Preserve the domain's resolved epoch/timezone on every replica.
 
 ## Required Environment
 
@@ -168,3 +176,15 @@ Testcontainers runs the MySQL 8.4 and PostgreSQL 18 integration suites when Dock
 | Push of a protected v* tag | Run | Eligible after both verification jobs pass |
 
 Configure a GitHub tag ruleset for `v*` that restricts creation, update and deletion to the release maintainers. Protect the `release` environment with reviewers and a deployment tag rule for `v*`. Store publishing credentials in that environment. Only the GitHub Packages job requests `packages: write`. The Central job uses separate publishing credentials.
+
+### Maven Central staging
+
+Generate a signed release candidate with the reactor wrapper. The release-central profile defaults to local bundling. Use a dedicated GnuPG home and test key for rehearsals.
+
+```sh
+sh mvnw --batch-mode -Prelease-central -DskipTests -Dcentral.skipUpload=true clean deploy
+```
+
+Inspect target/central-publishing/central-bundle.zip. Verify every component POM, each main JAR, sources and Javadoc JARs, their detached signatures and checksums. The root and distribution modules have POM packaging. With the trusted release public key in your keyring, run `python scripts/ci/verify-central-bundle.py target/central-publishing/central-bundle.zip <version>`. Local verification requires no Portal credentials.
+
+The protected tag workflow sets central.skipUpload=false. It uses the release environment's CENTRAL_USERNAME and CENTRAL_TOKEN (the generated Portal user-token pair) and GPG_PRIVATE_KEY (ASCII-armored private key) and GPG_PASSPHRASE. The build supplies the key directly to the Maven GPG plugin’s in-memory signer. Release maintainers rotate Portal user tokens and signing material in that environment. The Portal stage waits for VALIDATED with autoPublish disabled. A release maintainer makes the separate publication decision in Central Portal. [Portal Maven plugin](https://central.sonatype.org/publish/publish-portal-maven/)

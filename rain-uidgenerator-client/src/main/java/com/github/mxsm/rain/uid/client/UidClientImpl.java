@@ -1,5 +1,7 @@
 package com.github.mxsm.rain.uid.client;
 
+import com.github.mxsm.rain.uid.core.segment.SegmentCacheStats;
+import java.util.Optional;
 import com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl;
 import com.github.mxsm.rain.uid.client.service.SnowflakeUidGeneratorClientImpl;
 import com.github.mxsm.rain.uid.core.common.SnowflakeUidParsedResult;
@@ -78,7 +80,16 @@ public class UidClientImpl implements UidClient {
     }
 
     @Override
+    public Optional<SegmentCacheStats> segmentCacheStats() {
+        return Optional.of(segmentService.cacheStats());
+    }
+
+    @Override
     public void shutdown() {
-        segmentService.shutdown();
+        try {
+            segmentService.shutdown();
+        } finally {
+            snowflakeService.shutdown();
+        }
     }
 }
