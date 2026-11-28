@@ -47,8 +47,8 @@ public class BitsAllocator {
 
     public BitsAllocator(int timestampBits, int machineIdBits, int sequenceBits, long machineId) {
         // make sure allocated 64 bits
-        int allocateTotalBits = signBits + timestampBits + machineIdBits + sequenceBits;
-        if (allocateTotalBits > TOTAL_BITS) {
+        long allocateTotalBits = (long) signBits + timestampBits + machineIdBits + sequenceBits;
+        if (timestampBits < 0 || machineIdBits < 0 || sequenceBits < 0 || allocateTotalBits > TOTAL_BITS) {
             throw new UidGenerateException("allocate less than or equal to 63 bits");
         }
         // initialize bits

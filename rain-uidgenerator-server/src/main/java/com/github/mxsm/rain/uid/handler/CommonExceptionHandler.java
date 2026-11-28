@@ -5,6 +5,9 @@ import com.github.mxsm.rain.uid.core.common.Result;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -32,6 +35,24 @@ public class CommonExceptionHandler {
         }
         String msg = sb.substring(0, sb.length() - 1);
         return Result.buildError(null, ErrorCode.VALIDATION_ERROR, msg);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> missingParameter(MissingServletRequestParameterException ex) {
+        return Result.buildError(null, ErrorCode.VALIDATION_ERROR, "Missing parameter " + ex.getParameterName());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> invalidParameter(MethodArgumentTypeMismatchException ex) {
+        return Result.buildError(null, ErrorCode.VALIDATION_ERROR, "Invalid parameter " + ex.getName());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> unreadableBody() {
+        return Result.buildError(null, ErrorCode.VALIDATION_ERROR, "Expected a readable JSON request body");
     }
 
     @ExceptionHandler({ConstraintViolationException.class})

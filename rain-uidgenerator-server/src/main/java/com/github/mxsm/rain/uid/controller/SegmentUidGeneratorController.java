@@ -5,6 +5,7 @@ import com.github.mxsm.rain.uid.core.common.Result;
 import com.github.mxsm.rain.uid.core.segment.Segment;
 import com.github.mxsm.rain.uid.dto.BizCodeRegisterReqDto;
 import com.github.mxsm.rain.uid.observability.UidMetrics;
+import com.github.mxsm.rain.uid.security.AdminTokenRequired;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -41,6 +42,7 @@ public class SegmentUidGeneratorController {
         this.uidMetrics = uidMetrics;
     }
 
+    @AdminTokenRequired
     @PostMapping("/v1/segment/rg")
     public Result<Boolean> registerBizCode(@RequestBody @Valid BizCodeRegisterReqDto params) {
         return Result.buildSuccess(allocationService.registerBizCode(params.getBizCode(), params.getStep()));

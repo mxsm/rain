@@ -3,6 +3,7 @@ package com.github.mxsm.rain.uid.client.service;
 
 import com.github.mxsm.rain.uid.client.Config;
 import com.github.mxsm.rain.uid.client.Http2Requester;
+import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
 
 import com.github.mxsm.rain.uid.core.SegmentUidGenerator;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
@@ -70,8 +71,10 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
             Map<String, String> params = new HashMap<>();
             String path = businessPath(SEGMENTS_PATH, bizCode, params);
             params.put("segmentNum", String.valueOf(segmentNum));
-            String content = Http2Requester.executeGET(config, path, params);
+            String content = Http2Requester.executeReservationGET(config, path, params);
             return SdkResponseReader.readSegments(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;
@@ -101,6 +104,8 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
         try {
             String content = Http2Requester.executePOST(config, path, params);
             return SdkResponseReader.readId(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;

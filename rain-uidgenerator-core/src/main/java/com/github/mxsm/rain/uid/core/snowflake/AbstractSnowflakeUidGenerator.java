@@ -87,17 +87,10 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
      */
     @Override
     public SnowflakeUidParsedResult parseUID(long uid) {
-        long totalBits = BitsAllocator.TOTAL_BITS;
-        long signBits = bitsAllocator.getSignBits();
-        long timestampBits = bitsAllocator.getTimestampBits();
-        long workerIdBits = bitsAllocator.getMachineIdBits();
-        long sequenceBits = bitsAllocator.getSequenceBits();
-
-        // parse UID
-        long sequence = (uid << (totalBits - sequenceBits)) >>> (totalBits - sequenceBits);
-        long machineId = (uid << (timestampBits + signBits)) >>> (totalBits - workerIdBits);
-        long deltaTime = uid >>> (workerIdBits + sequenceBits);
-
+        int sequenceBits = bitsAllocator.getSequenceBits();
+        long sequence = uid & bitsAllocator.getMaxSequence();
+        long machineId = (uid >>> sequenceBits) & bitsAllocator.getMaxMachineId();
+        long deltaTime = uid >>> (bitsAllocator.getMachineIdBits() + sequenceBits);
         Date thatTime = new Date(
             timeBitsSecond ? TimeUnit.SECONDS.toMillis(epochTime + deltaTime) : epochTime + deltaTime);
         String thatTimeStr = DateUtils.formatByDateTimePattern(thatTime);
@@ -253,17 +246,15 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
                 }
             }
 
-            // at the same second, increase sequence
+            long nextSequence = 0L;
             if (currentSecond == lastTimestamp) {
-                seqNum = (seqNum + 1) & bitsAllocator.getMaxSequence();
-                // Exceed the max sequence, we wait the next second to generate uid
-                if (seqNum == 0) {
+                nextSequence = (seqNum + 1) & bitsAllocator.getMaxSequence();
+                if (nextSequence == 0) {
                     currentSecond = getNextSecond(lastTimestamp);
                 }
-            } else {
-                // At the different second, sequence restart from zero
-                seqNum = 0L;
             }
+            // Waiting can be cancelled. Commit the sequence only after the wait succeeds.
+            seqNum = nextSequence;
             lastTimestamp = currentSecond;
             // Allocate bits for UID
             return bitsAllocator.allocate(currentSecond - epochTime, seqNum);
@@ -384,12 +375,16 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
      * Get current second
      */
     private long getCurrentSecond() {
-        long currentSecond = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        long currentSecond = TimeUnit.MILLISECONDS.toSeconds(currentTimeMillis());
         if (currentSecond - epochTime > bitsAllocator.getMaxTimestamp()) {
             throw new UidGenerateException(
                 "Timestamp bits is exhausted. Refusing UID generate. Now: " + currentSecond + ", epoch: " + epoch);
         }
         return currentSecond;
+    }
+
+    protected long currentTimeMillis() {
+        return System.currentTimeMillis();
     }
 
     protected void onClockMovedBackwards(long rollbackMillis) {

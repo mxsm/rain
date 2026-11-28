@@ -50,6 +50,7 @@ if [ -z "$JAVA_HOME" ]; then
   fi
 fi
 
+export SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-prod}"
 export SERVER="rain-server"
 export JAVA_HOME
 export JAVA="$JAVA_HOME/bin/java"

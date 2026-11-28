@@ -10,6 +10,8 @@ Dependency:
 </dependency>
 ```
 
+A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
+
 ## Remote Mode
 
 Remote mode is the default. The SDK calls Rain server APIs and supports endpoint round-robin, failure failover, timeouts, finite retries, token headers, and graceful shutdown.
@@ -91,4 +93,29 @@ The worker ID must be within the configured `machineIdBits` range. Invalid or mi
 
 ## Error Handling
 
-Server-side failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
+When a Rain endpoint returns an error, the SDK throws `UidServerException`, a subtype of `UidGenerateException`. Use these accessors for diagnostics:
+
+```java
+try {
+    client.getSegmentUid("orders");
+} catch (UidServerException ex) {
+    int httpStatus = ex.getHttpStatus();
+    ErrorCode category = ex.getErrorCode();
+    String serverCode = ex.getServerCode();
+}
+```
+
+Known codes such as BIZ_CODE_NOT_FOUND retain their existing enum. A new server code keeps its original spelling in getServerCode() and maps to UPSTREAM_UNAVAILABLE. A gateway response without a Rain code has a null serverCode and retains its HTTP status.
+
+Other generation failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
+
+## Retry behavior
+
+| Outcome | SDK behavior |
+| --- | --- |
+| A connection is refused or times out before it is established | Try another configured endpoint within the retry budget. |
+| 400, 401, 403, 404 or another permanent HTTP error | Return the server error on the first attempt. The endpoint remains eligible. |
+| 500, 502, 503, 504 | For a read-only request, apply the client-local endpoint penalty and retry within the budget. For ID generation or segment reservation, return the response immediately. |
+| A response times out or the connection is lost after an allocation may have been sent | Return OUTCOME_UNKNOWN. The SDK does not issue a second allocation request. |
+
+The retry budget is at most maxRetries additional attempts. Both the POST generation endpoints and the GET segment-list endpoint allocate IDs. An unknown outcome means the server may already have consumed an ID or reserved a range.
