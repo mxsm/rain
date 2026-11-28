@@ -101,6 +101,10 @@ A local Snowflake generator exclusively locks one durable state file for its mac
 
 The file stores a checksummed upper timestamp before IDs are returned. A replacement instance reports `CLOCK_MOVED_BACKWARDS` until its clock passes the previous upper bound (up to one second ahead under normal clocks). Missing state may only be bootstrapped for an unused worker or after independently verifying the historical upper bound; never restart a reused worker on an empty volume. Damaged or incompatible records reject startup. Use a storage system with exclusive file locking and durable synchronous writes. Keep offline IDs disjoint from the server-managed range.
 
+## Parsing Snowflake IDs
+
+In remote mode, `parseSnowflakeUid(uid)` calls `GET /api/v1/snowflake/parse/{uid}` using the configured credentials and endpoints. All endpoints for the client must use the layout that issued the ID. An unavailable server raises an upstream error. Local Snowflake mode parses in process. To retain offline parsing in a remote client, configure the issuing epoch, time unit and bit layout, then call `parseSnowflakeUidLocally(uid)`.
+
 ## Error Handling
 
 When a Rain endpoint returns an error, the SDK throws `UidServerException`, a subtype of `UidGenerateException`. Use these accessors for diagnostics:

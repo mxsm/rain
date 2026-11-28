@@ -271,6 +271,30 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
+    void sdkUsesTheGeneratingServersSnowflakeLayout() {
+        // Use a fresh worker so a restart-fencing test cannot leave this issuer in its recovery window.
+        try (var issuer = startApplication(database(), "--mxsm.uid.snowflake.node-key=sdk-default-layout")) {
+            assertSdkParseMatches(issuer);
+        }
+    }
+
+    static void assertSdkParseMatches(ConfigurableApplicationContext server) {
+        String base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port");
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(base).build();
+        try {
+            long uid = client.getSnowflakeUid();
+            var expected = server.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).parseUID(uid);
+            var actual = client.parseSnowflakeUid(uid);
+            assertEquals(expected.getUid(), actual.getUid());
+            assertEquals(expected.getTimestamp(), actual.getTimestamp());
+            assertEquals(expected.getMachineId(), actual.getMachineId());
+            assertEquals(expected.getSequence(), actual.getSequence());
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
     void servesIdsOverHttpAndReusesTheWorkerAfterRestart() {
         RestClient http = RestClient.create("http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port"));
         assertEquals(true, http.post().uri("/api/v1/segment/rg").body(Map.of("bizCode", "http", "step", 10))

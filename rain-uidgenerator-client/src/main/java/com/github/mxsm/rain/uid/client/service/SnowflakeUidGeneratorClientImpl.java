@@ -3,6 +3,7 @@ package com.github.mxsm.rain.uid.client.service;
 import com.github.mxsm.rain.uid.client.Config;
 import com.github.mxsm.rain.uid.client.Http2Requester;
 import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
+import com.github.mxsm.rain.uid.core.common.SnowflakeUidParsedResult;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.SnowflakeUidGenerator;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
@@ -90,6 +91,23 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
             }
             throw new UidGenerateException("Get Uid from remote [URL=" + SNOWFLAKE_UDI_PATH + "] error", e);
         }
+    }
+
+    @Override
+    public SnowflakeUidParsedResult parseUID(long uid) {
+        if (!snowflakeUidFromRemote) {
+            return parseLocally(uid);
+        }
+        try {
+            String response = Http2Requester.executeGET(config, "/api/v1/snowflake/parse/" + uid);
+            return SdkResponseReader.readParsedUid(response, uid);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
+        }
+    }
+
+    public SnowflakeUidParsedResult parseLocally(long uid) {
+        return super.parseUID(uid);
     }
 
     private long validateMachineId(long machineId) {

@@ -75,6 +75,11 @@ public class UidClientImpl implements UidClient {
     }
 
     @Override
+    public SnowflakeUidParsedResult parseSnowflakeUidLocally(long uid) {
+        return snowflakeService.parseLocally(uid);
+    }
+
+    @Override
     public Optional<SegmentCacheStats> segmentCacheStats() {
         return Optional.of(segmentService.cacheStats());
     }

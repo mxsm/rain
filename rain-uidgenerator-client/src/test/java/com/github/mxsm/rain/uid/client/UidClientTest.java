@@ -71,6 +71,19 @@ class UidClientTest {
     }
 
     @Test
+    void remoteClientsCanExplicitlyDecodeOfflineWithTheirConfiguredLayout() {
+        UidClient client = UidClient.builder().setUidGeneratorServerUris("http://127.0.0.1:0")
+            .setEpoch("2020-01-01").setMaxRetries(0).build();
+        try {
+            assertEquals("2020-01-01 00:00:00", client.parseSnowflakeUidLocally(0L).getTimestamp());
+            assertThrows(com.github.mxsm.rain.uid.core.exception.UidGenerateException.class,
+                () -> client.parseSnowflakeUid(0L));
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
     void builder() {
         UidClient client = localClient();
         try {
