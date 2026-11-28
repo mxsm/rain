@@ -49,6 +49,8 @@ Enable token authentication in production:
 - `RAIN_UID_TOKENS`: generation/read tokens.
 - `RAIN_UID_ADMIN_TOKENS`: admin tokens. Required for `POST /api/v1/segment/rg`.
 
+The container and distribution launcher default to the prod profile. When starting the JAR directly, set `SPRING_PROFILES_ACTIVE=prod`. Production token authentication requires issued values for both roles. Missing values, unresolved placeholders and example tokens stop startup before readiness. Replace the sample Secret with credentials from your secret store before starting pods.
+
 Do not store real secrets in Kubernetes manifests. Use External Secrets, Sealed Secrets, your cloud secret manager, or manually created Kubernetes Secrets.
 
 ## Kubernetes

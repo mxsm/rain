@@ -1,4 +1,7 @@
 spring:
+  config:
+    activate:
+      on-profile: prod
   datasource:
     url: ${RAIN_DATASOURCE_URL}
     username: ${RAIN_DATASOURCE_USERNAME}
@@ -7,9 +10,9 @@ spring:
 mxsm:
   uid:
     security:
-      enabled: true
-      tokens: ${RAIN_UID_TOKENS}
-      admin-tokens: ${RAIN_UID_ADMIN_TOKENS}
+      enabled: ${RAIN_UID_SECURITY_ENABLED:true}
+      tokens: ${RAIN_UID_TOKENS:}
+      admin-tokens: ${RAIN_UID_ADMIN_TOKENS:}
     snowflake:
-      container: true
-      pod-name: ${HOSTNAME}
+      container: ${RAIN_UID_SNOWFLAKE_CONTAINER:true}
+      pod-name: ${HOSTNAME:}
