@@ -39,6 +39,8 @@ try {
 }
 ```
 
+The SDK reads generation results from the response status and 64-bit ID or reserved ranges. Additional server response fields are accepted. A successful response missing its ID or range bounds raises an upstream error.
+
 `setUidGeneratorServerUir` is kept for compatibility but is deprecated. Use `setUidGeneratorServerUris`.
 
 ## Local Segment Cache
