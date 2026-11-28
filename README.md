@@ -11,7 +11,7 @@ Production guidance is in [docs/production.md](docs/production.md). API details 
 
 - JDK 25
 - Maven 3.9.15, preferably through `./mvnw`
-- MySQL 8 / InnoDB or PostgreSQL 16 with ICU support
+- MySQL 8 / InnoDB or PostgreSQL 18 with ICU support
 - Docker and Kubernetes for production delivery checks
 
 ## Build And Test
@@ -30,7 +30,7 @@ Create a database named `uidgenerator` on your chosen writer. For local testing,
 
 ```bash
 docker run --rm -d --name rain-pg -p 127.0.0.1:5432:5432 \
-  -e POSTGRES_DB=uidgenerator -e POSTGRES_USER=rain -e POSTGRES_PASSWORD=rain postgres:16
+  -e POSTGRES_DB=uidgenerator -e POSTGRES_USER=rain -e POSTGRES_PASSWORD=rain postgres:18
 ```
 
 Start Rain with the JDBC URL for that database. Flyway selects the matching migrations on startup.
@@ -63,7 +63,7 @@ curl -X POST http://localhost:8080/api/v1/segment/uid/orders
 ```
 
 After the local run, stop the example database with `docker stop rain-pg`. To verify both backends, start Docker and run
-`sh mvnw -Dflatten.skip=true clean verify`. Testcontainers starts disposable MySQL 8.4 and PostgreSQL 16 instances on dynamic ports.
+`sh mvnw -Dflatten.skip=true clean verify`. Testcontainers starts disposable MySQL 8.4 and PostgreSQL 18 instances on dynamic ports.
 
 All `/api/v1/**` responses are wrapped in `Result<T>` with stable `code` values. UID generation uses POST. Legacy GET generation endpoints remain available for compatibility and return `Cache-Control: no-store`.
 

@@ -1,6 +1,6 @@
 # Production Deployment
 
-Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 16 writer.
+Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 18 writer.
 
 ## Runtime Model
 
@@ -144,4 +144,4 @@ docker build -t rain-uidgenerator:ci .
 kubectl apply --dry-run=client --validate=false -f deploy/kubernetes/rain.yaml
 ```
 
-Testcontainers runs the MySQL 8.4 and PostgreSQL 16 integration suites when Docker is available.
+Testcontainers runs the MySQL 8.4 and PostgreSQL 18 integration suites when Docker is available.
