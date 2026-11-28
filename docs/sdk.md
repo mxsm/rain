@@ -10,6 +10,10 @@ Dependency:
 </dependency>
 ```
 
+A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
+
+Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.
+
 ## Remote Mode
 
 Remote mode is the default. The SDK calls Rain server APIs and supports endpoint round-robin, failure failover, timeouts, finite retries, token headers, and graceful shutdown.
@@ -107,4 +111,13 @@ Known codes such as BIZ_CODE_NOT_FOUND retain their existing enum. A new server 
 
 Other generation failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
 
-Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.
+## Retry behavior
+
+| Outcome | SDK behavior |
+| --- | --- |
+| A connection is refused or times out before it is established | Try another configured endpoint within the retry budget. |
+| 400, 401, 403, 404 or another permanent HTTP error | Return the server error on the first attempt. The endpoint remains eligible. |
+| 500, 502, 503, 504 | For a read-only request, apply the client-local endpoint penalty and retry within the budget. For ID generation or segment reservation, return the response immediately. |
+| A response times out or the connection is lost after an allocation may have been sent | Return OUTCOME_UNKNOWN. The SDK does not issue a second allocation request. |
+
+The retry budget is at most maxRetries additional attempts. Both the POST generation endpoints and the GET segment-list endpoint allocate IDs. An unknown outcome means the server may already have consumed an ID or reserved a range.

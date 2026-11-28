@@ -25,6 +25,8 @@ Errors use the same envelope with a stable `code` and an HTTP status. Common cod
 - `UPSTREAM_UNAVAILABLE`
 - `INTERNAL_ERROR`
 
+GET `/api/v1/segment/identity?bizCode=orders` returns the registered allocation row ID as a decimal string in the v1 success envelope. The database uses its existing equality rules. The lookup does not advance the cursor. An unknown code returns 404. Identity is scoped to a single database writer.
+
 ## Authentication
 
 When `mxsm.uid.security.enabled=true`, send one of:
@@ -34,7 +36,7 @@ Authorization: Bearer <token>
 X-API-Key: <token>
 ```
 
-Generation and read endpoints accept `mxsm.uid.security.tokens` or `mxsm.uid.security.admin-tokens`. The admin endpoint `POST /api/v1/segment/rg` accepts only `admin-tokens`.
+Generation and read endpoints accept `mxsm.uid.security.tokens` or `mxsm.uid.security.admin-tokens`. The admin endpoint `POST /api/v1/segment/rg` accepts only `admin-tokens`. Requests with a missing token or a generation-only token return HTTP 401 with code `UNAUTHORIZED` and leave the business code unregistered.
 
 `/actuator/health/**` and `/actuator/info` do not require a token.
 
@@ -126,4 +128,4 @@ const byId = new Map([[id, order]]);
 const exact = BigInt(id);
 ```
 
-GET `/api/v1/segment/identity?bizCode=orders` returns the registered allocation row ID as a decimal string in the v1 success envelope. The database uses its existing equality rules. The lookup does not advance the cursor. An unknown code returns 404. Identity is scoped to a single database writer.
+Missing required query parameters, invalid path or query parameter types, and unreadable JSON bodies return HTTP 400. For example, GET `/api/v1/segment/list/orders` without `segmentNum` returns a response containing `{"status":"EXCEPTION","code":"VALIDATION_ERROR","data":null,"msg":"Missing parameter segmentNum"}`.

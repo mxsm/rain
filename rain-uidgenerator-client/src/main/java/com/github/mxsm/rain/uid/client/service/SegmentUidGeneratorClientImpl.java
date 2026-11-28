@@ -77,7 +77,7 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
             StringBuilder path = new StringBuilder(SEGMENTS_PATH).append(bizCode);
             HashMap<String, String> params = new HashMap<>();
             params.put("segmentNum", String.valueOf(segmentNum));
-            String content = Http2Requester.executeGET(config, path.toString(), params);
+            String content = Http2Requester.executeReservationGET(config, path.toString(), params);
             return SdkResponseReader.readSegments(content);
         } catch (ClientHttpRequestException ex) {
             throw SdkResponseReader.requestFailure(ex);
