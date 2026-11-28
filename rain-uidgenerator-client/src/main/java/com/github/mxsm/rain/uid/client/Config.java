@@ -74,6 +74,35 @@ public class Config {
 
 
 
+    public Config() {
+    }
+
+    Config(Config source) {
+        this.uidGeneratorServerUir = source.uidGeneratorServerUir;
+        this.uidGeneratorServerUris = List.copyOf(source.uidGeneratorServerUris);
+        this.token = source.token;
+        this.machineId = source.machineId;
+        this.container = source.container;
+        this.podName = source.podName;
+        this.maxBackwardMillis = source.maxBackwardMillis;
+        this.connectTimeout = source.connectTimeout;
+        this.readTimeout = source.readTimeout;
+        this.maxRetries = source.maxRetries;
+        this.retryBackoff = source.retryBackoff;
+        this.failurePenalty = source.failurePenalty;
+        this.prefetchThreads = source.prefetchThreads;
+        this.segmentWaitTimeoutMillis = source.segmentWaitTimeoutMillis;
+        this.segmentNum = source.segmentNum;
+        this.threshold = source.threshold;
+        this.timestampBits = source.timestampBits;
+        this.machineIdBits = source.machineIdBits;
+        this.sequenceBits = source.sequenceBits;
+        this.timeBitsSecond = source.timeBitsSecond;
+        this.epoch = source.epoch;
+        this.snowflakeUidFromRemote = source.snowflakeUidFromRemote;
+        this.segmentUidFromRemote = source.segmentUidFromRemote;
+    }
+
     public int getSegmentNum() {
         return segmentNum;
     }
