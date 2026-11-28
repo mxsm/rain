@@ -251,7 +251,10 @@ abstract class DatabaseIntegrationTest {
 
     @Test
     void sdkUsesTheGeneratingServersSnowflakeLayout() {
-        assertSdkParseMatches(application);
+        // Use a fresh worker so a restart-fencing test cannot leave this issuer in its recovery window.
+        try (var issuer = startApplication(database(), "--mxsm.uid.snowflake.node-key=sdk-default-layout")) {
+            assertSdkParseMatches(issuer);
+        }
     }
 
     static void assertSdkParseMatches(ConfigurableApplicationContext server) {
