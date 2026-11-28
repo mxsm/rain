@@ -1,5 +1,7 @@
 package com.github.mxsm.rain.uid.client;
 
+import com.github.mxsm.rain.uid.core.segment.SegmentCacheStats;
+import java.util.Optional;
 import com.github.mxsm.rain.uid.core.common.SnowflakeUidParsedResult;
 
 
@@ -44,6 +46,10 @@ public interface UidClient {
 
 
     
+    default Optional<SegmentCacheStats> segmentCacheStats() {
+        return Optional.empty();
+    }
+
     void shutdown();
 
     static UidClientBuilder builder() {

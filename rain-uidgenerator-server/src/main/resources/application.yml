@@ -49,6 +49,7 @@ mxsm:
       admin-tokens: ${RAIN_UID_ADMIN_TOKENS:}
     segment:
       threshold: ${RAIN_UID_SEGMENT_THRESHOLD:40}
+      max-cache-entries: ${RAIN_UID_SEGMENT_MAX_CACHE_ENTRIES:1024}
       cache-size: ${RAIN_UID_SEGMENT_CACHE_SIZE:16}
       prefetch-threads: ${RAIN_UID_SEGMENT_PREFETCH_THREADS:4}
       wait-timeout-millis: ${RAIN_UID_SEGMENT_WAIT_TIMEOUT_MS:3000}

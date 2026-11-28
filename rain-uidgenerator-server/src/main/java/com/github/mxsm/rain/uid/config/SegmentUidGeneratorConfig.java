@@ -1,5 +1,6 @@
 package com.github.mxsm.rain.uid.config;
 
+import com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,6 +13,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class SegmentUidGeneratorConfig {
 
+    private int maxCacheEntries = SegmentUidGeneratorCacheDefaultImpl.DEFAULT_MAX_ENTRIES;
+
     private int threshold;
 
     private int cacheSize;
@@ -19,6 +22,14 @@ public class SegmentUidGeneratorConfig {
     private int prefetchThreads = 4;
 
     private long waitTimeoutMillis = 3000L;
+
+    public int getMaxCacheEntries() {
+        return maxCacheEntries;
+    }
+
+    public void setMaxCacheEntries(int maxCacheEntries) {
+        this.maxCacheEntries = maxCacheEntries;
+    }
 
     public int getCacheSize() {
         return cacheSize;

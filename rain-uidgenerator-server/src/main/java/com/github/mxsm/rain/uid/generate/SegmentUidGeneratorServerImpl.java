@@ -26,7 +26,7 @@ public class SegmentUidGeneratorServerImpl extends AbstractSegmentUidGenerator {
 
     public SegmentUidGeneratorServerImpl(SegmentUidGeneratorConfig config, AllocationService allocationService,
         SegmentConsumerListener listener) {
-        super(config.getCacheSize(), name -> Long.toString(allocationService.allocationId(name)));
+        super(config.getCacheSize(), name -> Long.toString(allocationService.allocationId(name)), config.getMaxCacheEntries());
         this.config = config;
         this.allocationService = allocationService;
         this.listener = listener;
