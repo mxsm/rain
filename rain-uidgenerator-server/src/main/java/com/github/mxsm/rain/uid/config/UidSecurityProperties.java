@@ -1,7 +1,10 @@
 package com.github.mxsm.rain.uid.config;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
@@ -11,9 +14,9 @@ public class UidSecurityProperties {
 
     private boolean enabled = false;
 
-    private List<String> tokens = new ArrayList<>();
+    private volatile TokenList tokens = TokenList.copyOf(List.of());
 
-    private List<String> adminTokens = new ArrayList<>();
+    private volatile TokenList adminTokens = TokenList.copyOf(List.of());
 
     public boolean isEnabled() {
         return enabled;
@@ -24,18 +27,36 @@ public class UidSecurityProperties {
     }
 
     public List<String> getTokens() {
-        return tokens;
+        return tokens.values();
     }
 
     public void setTokens(List<String> tokens) {
-        this.tokens = tokens == null ? new ArrayList<>() : tokens;
+        this.tokens = TokenList.copyOf(tokens);
     }
 
     public List<String> getAdminTokens() {
-        return adminTokens;
+        return adminTokens.values();
     }
 
     public void setAdminTokens(List<String> adminTokens) {
-        this.adminTokens = adminTokens == null ? new ArrayList<>() : adminTokens;
+        this.adminTokens = TokenList.copyOf(adminTokens);
+    }
+
+    public Set<String> generationTokenSet() {
+        return tokens.membership();
+    }
+
+    public Set<String> adminTokenSet() {
+        return adminTokens.membership();
+    }
+
+    private record TokenList(List<String> values, Set<String> membership) {
+        static TokenList copyOf(List<String> input) {
+            if (input == null || input.isEmpty()) {
+                return new TokenList(List.of(), Set.of());
+            }
+            List<String> values = Collections.unmodifiableList(new ArrayList<>(input));
+            return new TokenList(values, Collections.unmodifiableSet(new HashSet<>(values)));
+        }
     }
 }

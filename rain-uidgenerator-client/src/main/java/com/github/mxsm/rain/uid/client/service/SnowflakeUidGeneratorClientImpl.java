@@ -30,6 +30,7 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
         this.config = config;
         this.snowflakeUidFromRemote = config.isSnowflakeUidFromRemote();
         if (!snowflakeUidFromRemote) {
+            validateClockAtStartup();
             super.getBitsAllocator().setMachineId(getMachineId());
         }
     }

@@ -25,6 +25,8 @@ Errors use the same envelope with a stable `code` and an HTTP status. Common cod
 - `UPSTREAM_UNAVAILABLE`
 - `INTERNAL_ERROR`
 
+GET `/api/v1/segment/identity?bizCode=orders` returns the registered allocation row ID as a decimal string in the v1 success envelope. The database uses its existing equality rules. The lookup does not advance the cursor. An unknown code returns 404. Identity is scoped to a single database writer.
+
 ## Authentication
 
 When `mxsm.uid.security.enabled=true`, send one of:
@@ -97,6 +99,8 @@ GET /api/v1/snowflake/uid
 ```
 
 The GET endpoint is deprecated.
+
+Server and local SDK generation require the clock to fall within the configured timestamp field. Both endpoints of the range are valid. An out-of-range clock rejects local generator startup or returns `UID_UNAVAILABLE` (HTTP 503 on the server) if the field expires while running.
 
 ### Parse Snowflake UID
 

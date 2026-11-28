@@ -225,6 +225,32 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
+    void sdkUsesTheGeneratingServersSnowflakeLayout() {
+        assertSdkParseMatches(application);
+        try (var custom = startApplication(database(), "--RAIN_UID_SNOWFLAKE_EPOCH=2020-01-01",
+            "--RAIN_UID_SNOWFLAKE_TIMESTAMP_BITS=42", "--RAIN_UID_SNOWFLAKE_MACHINE_ID_BITS=9",
+            "--mxsm.uid.snowflake.node-key=sdk-custom-layout", "--RAIN_UID_SNOWFLAKE_MACHINE_ID=5")) {
+            assertSdkParseMatches(custom);
+        }
+    }
+
+    private void assertSdkParseMatches(ConfigurableApplicationContext server) {
+        String base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port");
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(base).build();
+        try {
+            long uid = client.getSnowflakeUid();
+            var expected = server.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).parseUID(uid);
+            var actual = client.parseSnowflakeUid(uid);
+            assertEquals(expected.getUid(), actual.getUid());
+            assertEquals(expected.getTimestamp(), actual.getTimestamp());
+            assertEquals(expected.getMachineId(), actual.getMachineId());
+            assertEquals(expected.getSequence(), actual.getSequence());
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
     void servesIdsOverHttpAndReusesTheWorkerAfterRestart() {
         RestClient http = RestClient.create("http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port"));
         assertEquals(true, http.post().uri("/api/v1/segment/rg").body(Map.of("bizCode", "http", "step", 10))
@@ -261,28 +287,30 @@ abstract class DatabaseIntegrationTest {
     }
 
     @Test
-    void sdkUsesTheGeneratingServersSnowflakeLayout() {
-        assertSdkParseMatches(application);
-        try (var custom = startApplication(database(), "--RAIN_UID_SNOWFLAKE_EPOCH=2020-01-01",
-            "--RAIN_UID_SNOWFLAKE_TIMESTAMP_BITS=42", "--RAIN_UID_SNOWFLAKE_MACHINE_ID_BITS=9",
-            "--mxsm.uid.snowflake.node-key=sdk-custom-layout", "--RAIN_UID_SNOWFLAKE_MACHINE_ID=5")) {
-            assertSdkParseMatches(custom);
-        }
-    }
+    void equivalentDatabaseKeysUseOneInitialReservationPerCache() throws Exception {
+        String name = "identity-cafe";
+        allocations.registerBizCode(name, 500);
+        allocations.registerBizCode("identity-other", 500);
+        List<String> aliases = List.of(name, "IDENTITY-CAFE", "identity-café", "identity-cafe  ");
+        var call = new java.util.concurrent.atomic.AtomicInteger();
+        var generator = application.getBean(com.github.mxsm.rain.uid.core.SegmentUidGenerator.class);
+        var ids = concurrently(16, () -> generator.getUID(aliases.get(call.getAndIncrement() % aliases.size())));
+        assertEquals(16, new java.util.HashSet<>(ids).size());
+        int capacity = application.getBean(com.github.mxsm.rain.uid.config.SegmentUidGeneratorConfig.class).getCacheSize();
+        long initial = 1L + capacity * 500L;
+        assertEquals(initial, cursor(name));
+        assertNotEquals(allocations.allocationId(name), allocations.allocationId("identity-other"));
 
-    private void assertSdkParseMatches(ConfigurableApplicationContext server) {
-        String base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port");
-        UidClient client = UidClient.builder().setUidGeneratorServerUris(base).build();
+        String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
+        UidClient sdk = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2)
+            .setThreshold(0).setResolveSegmentIdentity(true).build();
         try {
-            long uid = client.getSnowflakeUid();
-            var expected = server.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).parseUID(uid);
-            var actual = client.parseSnowflakeUid(uid);
-            assertEquals(expected.getUid(), actual.getUid());
-            assertEquals(expected.getTimestamp(), actual.getTimestamp());
-            assertEquals(expected.getMachineId(), actual.getMachineId());
-            assertEquals(expected.getSequence(), actual.getSequence());
+            for (int i = 0; i < aliases.size(); i++) {
+                assertEquals(initial + i, sdk.getSegmentUid(aliases.get(i), false));
+            }
+            assertEquals(initial + 1000, cursor(name));
         } finally {
-            client.shutdown();
+            sdk.shutdown();
         }
     }
 

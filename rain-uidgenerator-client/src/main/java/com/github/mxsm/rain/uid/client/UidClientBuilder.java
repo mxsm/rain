@@ -92,6 +92,11 @@ public final class UidClientBuilder {
         return this;
     }
 
+    public UidClientBuilder setResolveSegmentIdentity(boolean enabled) {
+        this.config.setResolveSegmentIdentity(enabled);
+        return this;
+    }
+
     public UidClientBuilder setSegmentNum(int segmentNum) {
         this.config.setSegmentNum(segmentNum);
         return this;
