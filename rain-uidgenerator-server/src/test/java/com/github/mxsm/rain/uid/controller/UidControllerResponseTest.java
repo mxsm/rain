@@ -9,6 +9,7 @@ import com.github.mxsm.rain.uid.core.SegmentUidGenerator;
 import com.github.mxsm.rain.uid.core.SnowflakeUidGenerator;
 import com.github.mxsm.rain.uid.core.common.SnowflakeUidParsedResult;
 import com.github.mxsm.rain.uid.core.segment.Segment;
+import com.github.mxsm.rain.uid.handler.CommonExceptionHandler;
 import com.github.mxsm.rain.uid.observability.UidMetrics;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -30,7 +31,8 @@ class UidControllerResponseTest {
         SnowflakeUidGeneratorController snowflakeController = new SnowflakeUidGeneratorController(
             snowflakeUidGenerator(), metrics);
 
-        mockMvc = MockMvcBuilders.standaloneSetup(segmentController, snowflakeController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(segmentController, snowflakeController)
+            .setControllerAdvice(new CommonExceptionHandler()).build();
     }
 
     @Test
@@ -58,6 +60,26 @@ class UidControllerResponseTest {
             .andExpect(jsonPath("$.data").value(200));
     }
 
+    @Test
+    void bindingErrorsUseValidationEnvelope() throws Exception {
+        for (var request : List.of(get("/api/v1/segment/list/biz"), get("/api/v1/snowflake/parse/text"),
+            post("/api/v1/segment/rg").contentType("application/json"))) {
+            mockMvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("EXCEPTION"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        }
+    }
+
+    @Test
+    void unexpectedServiceErrorKeepsServerErrorEnvelope() throws Exception {
+        mockMvc.perform(post("/api/v1/segment/uid/failing"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+            .andExpect(jsonPath("$.msg").value("Internal server error"));
+    }
+
     private AllocationService allocationService() {
         return new AllocationService() {
             @Override
@@ -76,6 +98,9 @@ class UidControllerResponseTest {
         return new SegmentUidGenerator() {
             @Override
             public long getUID(String bizCode) {
+                if ("failing".equals(bizCode)) {
+                    throw new IllegalStateException("test service failure");
+                }
                 return 100;
             }
 

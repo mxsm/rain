@@ -106,3 +106,5 @@ Authorization: Bearer <token>
 ```
 
 Returns timestamp, machine ID, and sequence.
+
+Missing required query parameters, invalid path or query parameter types, and unreadable JSON bodies return HTTP 400. For example, GET `/api/v1/segment/list/orders` without `segmentNum` returns a response containing `{"status":"EXCEPTION","code":"VALIDATION_ERROR","data":null,"msg":"Missing parameter segmentNum"}`.
