@@ -17,10 +17,14 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Run server tests with local Docker
-        run: sh mvnw -B -ntp -Dflatten.skip=true -pl rain-uidgenerator-server -am test
+        shell: bash
+        run: sh mvnw -B -ntp -Dflatten.skip=true -pl rain-uidgenerator-server -am test | tee "$RUNNER_TEMP/rain-tests.log"
       - name: Confirm both databases were tested
         run: |
           for vendor in Mysql Postgresql; do
             report="rain-uidgenerator-server/target/surefire-reports/com.github.mxsm.rain.uid.db.Flyway${vendor}IntegrationTest.txt"
             grep -Eq '^Tests run: [1-9][0-9]*, Failures: 0, Errors: 0, Skipped: 0,' "$report"
           done
+          grep -m1 '^Rain integration database: PostgreSQL 18\.' "$RUNNER_TEMP/rain-tests.log" >> "$GITHUB_STEP_SUMMARY"
+          grep -m1 '^Rain integration database: MySQL 8\.4\.' "$RUNNER_TEMP/rain-tests.log" >> "$GITHUB_STEP_SUMMARY"
+          docker image inspect --format '{{join .RepoDigests ", "}}' postgres:18 mysql:8.4 >> "$GITHUB_STEP_SUMMARY"

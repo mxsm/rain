@@ -8,7 +8,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class FlywayPostgresqlIntegrationTest extends DatabaseIntegrationTest {
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
 
     @Override
     PostgreSQLContainer database() {
