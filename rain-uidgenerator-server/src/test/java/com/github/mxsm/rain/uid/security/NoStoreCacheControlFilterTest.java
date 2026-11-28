@@ -2,7 +2,8 @@ package com.github.mxsm.rain.uid.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -10,10 +11,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class NoStoreCacheControlFilterTest {
 
-    @Test
-    void addsNoStoreHeadersForApiRequests() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/snowflake/uid", "/api/v2/snowflake/uid"})
+    void addsNoStoreHeadersForApiRequests(String path) throws Exception {
         NoStoreCacheControlFilter filter = new NoStoreCacheControlFilter();
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/snowflake/uid");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, new MockFilterChain());
