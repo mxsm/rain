@@ -145,3 +145,14 @@ kubectl apply --dry-run=client --validate=false -f deploy/kubernetes/rain.yaml
 ```
 
 Testcontainers runs the MySQL 8.4 and PostgreSQL 18 integration suites when Docker is available.
+
+## Release event policy
+
+| Event | Maven, container and manifest verification | Package and Central jobs |
+| --- | --- | --- |
+| Repository or fork pull request into main | Run with read-only contents access | Skipped |
+| Push to main | Run with read-only contents access | Skipped |
+| Push of an unprotected v* tag | Run | Skipped |
+| Push of a protected v* tag | Run | Eligible after both verification jobs pass |
+
+Configure a GitHub tag ruleset for `v*` that restricts creation, update and deletion to the release maintainers. Protect the `release` environment with reviewers and a deployment tag rule for `v*`. Store publishing credentials in that environment. Only the GitHub Packages job requests `packages: write`. The Central job uses separate publishing credentials.

@@ -62,6 +62,8 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
         try {
             String content = Http2Requester.executePOST(config, SNOWFLAKE_UDI_PATH);
             return SdkResponseReader.readId(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;
@@ -79,7 +81,7 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
             String response = Http2Requester.executeGET(config, "/api/v1/snowflake/parse/" + uid);
             return SdkResponseReader.readParsedUid(response, uid);
         } catch (ClientHttpRequestException ex) {
-            throw new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE, "Remote Snowflake parsing failed", ex);
+            throw SdkResponseReader.requestFailure(ex);
         }
     }
 
