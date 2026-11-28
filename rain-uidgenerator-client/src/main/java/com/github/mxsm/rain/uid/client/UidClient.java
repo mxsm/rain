@@ -44,6 +44,11 @@ public interface UidClient {
 
 
     
+    /** Decode a UID offline using the layout supplied when constructing this client. */
+    default SnowflakeUidParsedResult parseSnowflakeUidLocally(long uid) {
+        throw new UnsupportedOperationException("This client implementation does not support offline parsing");
+    }
+
     void shutdown();
 
     static UidClientBuilder builder() {

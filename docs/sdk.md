@@ -89,6 +89,10 @@ UidClient client = UidClient.builder()
 
 The worker ID must be within the configured `machineIdBits` range. Invalid or missing worker IDs fail fast.
 
+## Parsing Snowflake IDs
+
+In remote mode, `parseSnowflakeUid(uid)` calls `GET /api/v1/snowflake/parse/{uid}` using the configured credentials and endpoints. All endpoints for the client must use the layout that issued the ID. An unavailable server raises an upstream error. Local Snowflake mode parses in process. To retain offline parsing in a remote client, configure the issuing epoch, time unit and bit layout, then call `parseSnowflakeUidLocally(uid)`.
+
 ## Error Handling
 
 Server-side failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.

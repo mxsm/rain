@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.common.Result;
+import com.github.mxsm.rain.uid.core.common.SnowflakeUidParsedResult;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
 import com.github.mxsm.rain.uid.core.segment.Segment;
 import java.io.IOException;
@@ -23,6 +24,20 @@ final class SdkResponseReader {
 
     static long readId(String response) {
         return readData(response, new TypeReference<Result<Long>>() {});
+    }
+
+    static SnowflakeUidParsedResult readParsedUid(String response, long requestedUid) {
+        ParsedUid data = readData(response, new TypeReference<Result<ParsedUid>>() {});
+        if (data.uid() != requestedUid || data.timestamp() == null) {
+            throw invalidResponse("Server returned an incomplete or mismatched parsed UID");
+        }
+        return new SnowflakeUidParsedResult(data.uid(), data.timestamp(), data.machineId(), data.sequence());
+    }
+
+    private record ParsedUid(@JsonProperty(value = "uid", required = true) long uid,
+                             @JsonProperty(value = "timestamp", required = true) String timestamp,
+                             @JsonProperty(value = "machineId", required = true) long machineId,
+                             @JsonProperty(value = "sequence", required = true) long sequence) {
     }
 
     static List<Segment> readSegments(String response) {

@@ -47,11 +47,13 @@ abstract class DatabaseIntegrationTest {
 
     abstract JdbcDatabaseContainer<?> database();
 
-    static ConfigurableApplicationContext startApplication(JdbcDatabaseContainer<?> database) {
-        return new SpringApplicationBuilder(UidGeneratorBootstrap.class).run(
+    static ConfigurableApplicationContext startApplication(JdbcDatabaseContainer<?> database, String... options) {
+        List<String> arguments = new ArrayList<>(List.of(
             "--spring.profiles.active=local", "--server.address=127.0.0.1", "--server.port=0",
             "--RAIN_DATASOURCE_URL=" + database.getJdbcUrl(), "--RAIN_DATASOURCE_USERNAME=" + database.getUsername(),
-            "--RAIN_DATASOURCE_PASSWORD=" + database.getPassword());
+            "--RAIN_DATASOURCE_PASSWORD=" + database.getPassword()));
+        arguments.addAll(List.of(options));
+        return new SpringApplicationBuilder(UidGeneratorBootstrap.class).run(arguments.toArray(String[]::new));
     }
 
     @BeforeAll
@@ -178,6 +180,32 @@ abstract class DatabaseIntegrationTest {
             assertEquals(21L, cursor("sdk-cache"));
             assertEquals(2L, client.getSegmentUid("sdk-cache", false));
             assertEquals(21L, cursor("sdk-cache"));
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
+    void sdkUsesTheGeneratingServersSnowflakeLayout() {
+        assertSdkParseMatches(application);
+        try (var custom = startApplication(database(), "--RAIN_UID_SNOWFLAKE_EPOCH=2020-01-01",
+            "--RAIN_UID_SNOWFLAKE_TIMESTAMP_BITS=42", "--RAIN_UID_SNOWFLAKE_MACHINE_ID_BITS=9",
+            "--RAIN_UID_SNOWFLAKE_MACHINE_ID=5")) {
+            assertSdkParseMatches(custom);
+        }
+    }
+
+    private void assertSdkParseMatches(ConfigurableApplicationContext server) {
+        String base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port");
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(base).build();
+        try {
+            long uid = client.getSnowflakeUid();
+            var expected = server.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).parseUID(uid);
+            var actual = client.parseSnowflakeUid(uid);
+            assertEquals(expected.getUid(), actual.getUid());
+            assertEquals(expected.getTimestamp(), actual.getTimestamp());
+            assertEquals(expected.getMachineId(), actual.getMachineId());
+            assertEquals(expected.getSequence(), actual.getSequence());
         } finally {
             client.shutdown();
         }
