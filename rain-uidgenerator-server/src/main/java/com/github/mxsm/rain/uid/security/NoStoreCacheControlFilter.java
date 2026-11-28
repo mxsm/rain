@@ -18,7 +18,7 @@ public class NoStoreCacheControlFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = pathWithinApplication(request);
-        return !path.startsWith("/api/v1/");
+        return !path.startsWith("/api/v1/") && !path.startsWith("/api/v2/");
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.github.mxsm.rain.uid.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,7 +14,11 @@ import com.github.mxsm.rain.uid.core.segment.Segment;
 import com.github.mxsm.rain.uid.observability.UidMetrics;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,7 +45,7 @@ class UidControllerResponseTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("SUCCESS"))
             .andExpect(jsonPath("$.code").value("SUCCESS"))
-            .andExpect(jsonPath("$.data").value(100));
+            .andExpect(jsonPath("$.data").value(576460752303423489L));
     }
 
     @Test
@@ -48,21 +54,72 @@ class UidControllerResponseTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("SUCCESS"))
             .andExpect(jsonPath("$.code").value("SUCCESS"))
-            .andExpect(jsonPath("$.data").value(200));
+            .andExpect(jsonPath("$.data").value(576460752303423488L));
     }
 
     @Test
     void deprecatedGetUidStillWorks() throws Exception {
         mockMvc.perform(get("/api/v1/snowflake/uid"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data").value(200));
+            .andExpect(jsonPath("$.data").value(576460752303423488L));
+    }
+
+    @Test
+    void versionTwoSerializesExactIdsAsDecimalStrings() throws Exception {
+        mockMvc.perform(post("/api/v2/segment/uid/biz"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data").value("576460752303423489"));
+        mockMvc.perform(post("/api/v2/snowflake/uid"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data").value("576460752303423488"));
+        mockMvc.perform(get("/api/v2/snowflake/parse/{id}", Long.MAX_VALUE))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.uid").value(Long.toString(Long.MAX_VALUE)));
+        mockMvc.perform(get("/api/v2/segment/list/biz").param("segmentNum", "1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].segmentStartNum").value("9223372036854775807"))
+            .andExpect(jsonPath("$.data[0].length").isNumber());
+        mockMvc.perform(get("/api/v1/snowflake/parse/{id}", Long.MAX_VALUE)).andExpect(jsonPath("$.data.uid").isNumber());
+        mockMvc.perform(get("/api/v1/segment/list/biz").param("segmentNum", "1"))
+            .andExpect(jsonPath("$.data[0].segmentStartNum").isNumber());
+    }
+
+    @Test
+    void javascriptRoundTripsAdjacentIdsAndMaximumLong() throws Exception {
+        String[] responses = {
+            mockMvc.perform(post("/api/v2/snowflake/uid")).andReturn().getResponse().getContentAsString(),
+            mockMvc.perform(post("/api/v2/segment/uid/biz")).andReturn().getResponse().getContentAsString(),
+            mockMvc.perform(get("/api/v2/snowflake/parse/{id}", Long.MAX_VALUE)).andReturn().getResponse().getContentAsString(),
+            mockMvc.perform(get("/api/v2/segment/list/biz").param("segmentNum", "1")).andReturn().getResponse().getContentAsString()
+        };
+        String script = """
+            const assert = require('node:assert/strict');
+            const [a,b,parsed,batch] = JSON.parse(require('node:fs').readFileSync(0, 'utf8')).map(v => v.data);
+            assert.equal(a, '576460752303423488');
+            assert.equal(b, '576460752303423489');
+            assert.equal(BigInt(b) - BigInt(a), 1n);
+            assert.equal(parsed.uid, '9223372036854775807');
+            assert.equal(batch[0].segmentStartNum, parsed.uid);
+            """;
+        Process process;
+        try {
+            process = new ProcessBuilder("node", "-e", script).redirectErrorStream(true).start();
+        } catch (IOException ex) {
+            Assumptions.abort("Node.js is required for the JavaScript consumer test: " + ex.getMessage());
+            return;
+        }
+        try {
+            try (var input = process.getOutputStream()) {
+                input.write(("[" + String.join(",", responses) + "]").getBytes(StandardCharsets.UTF_8));
+            }
+            assertTrue(process.waitFor(10, TimeUnit.SECONDS));
+            assertEquals(0, process.exitValue(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        } finally {
+            process.destroyForcibly();
+        }
     }
 
     private AllocationService allocationService() {
         return new AllocationService() {
             @Override
             public List<Segment> getSegments(String bizCode, int segmentNum) {
-                return List.of(new Segment(1, 10));
+                return List.of(new Segment(Long.MAX_VALUE, 1));
             }
 
             @Override
@@ -76,12 +133,12 @@ class UidControllerResponseTest {
         return new SegmentUidGenerator() {
             @Override
             public long getUID(String bizCode) {
-                return 100;
+                return 576460752303423489L;
             }
 
             @Override
             public List<Segment> getSegments(String bizCode, int segmentNum) {
-                return List.of(new Segment(1, 10));
+                return List.of(new Segment(Long.MAX_VALUE, 1));
             }
         };
     }
@@ -90,7 +147,7 @@ class UidControllerResponseTest {
         return new SnowflakeUidGenerator() {
             @Override
             public long getUID() {
-                return 200;
+                return 576460752303423488L;
             }
 
             @Override
