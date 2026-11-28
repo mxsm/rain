@@ -18,16 +18,19 @@ public class SegmentUidGeneratorCacheDefaultImpl implements SegmentUidGeneratorC
         panels = new BoundedCache<>(capacity, Entry::retire);
     }
 
+    /** A missing or concurrently retired entry returns the same sentinel as an exhausted segment. */
+    long getUidIfPresent(String key) {
+        Entry entry = panels.getIfPresent(key);
+        return entry == null ? Segment.EXHAUSTED : entry.tryGetUid();
+    }
+
     @Override
     public long getUidFromCacheOrElse(String key, Supplier<SegmentPanel> supplier) {
         while (true) {
             Entry entry = panels.getOrLoad(key, ignored -> new Entry(supplier.get()));
-            if (entry.acquire()) {
-                try {
-                    return entry.panel.getUid();
-                } finally {
-                    entry.release();
-                }
+            long uid = entry.tryGetUid();
+            if (uid != Segment.EXHAUSTED) {
+                return uid;
             }
         }
     }
@@ -45,6 +48,17 @@ public class SegmentUidGeneratorCacheDefaultImpl implements SegmentUidGeneratorC
 
         Entry(SegmentPanel panel) {
             this.panel = panel;
+        }
+
+        long tryGetUid() {
+            if (!acquire()) {
+                return Segment.EXHAUSTED;
+            }
+            try {
+                return panel.getUid();
+            } finally {
+                release();
+            }
         }
 
         boolean acquire() {

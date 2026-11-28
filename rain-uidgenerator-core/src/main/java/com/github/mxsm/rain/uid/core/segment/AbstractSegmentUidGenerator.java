@@ -36,9 +36,11 @@ public abstract class AbstractSegmentUidGenerator implements SegmentUidGenerator
     @Override
     public long getUID(String bizCode) {
         String key = identityLookup == null ? bizCode : aliases.getOrLoad(bizCode, identityLookup);
-        long uid = uidGenerateCache.getUidFromCacheOrElse(key,
-            () -> createSegmentPanel(bizCode, this.cacheSize));
-        return uid;
+        long cached = uidGenerateCache.getUidIfPresent(key);
+        if (cached != Segment.EXHAUSTED) {
+            return cached;
+        }
+        return uidGenerateCache.getUidFromCacheOrElse(key, () -> createSegmentPanel(bizCode, cacheSize));
     }
 
     public SegmentCacheStats cacheStats() {
