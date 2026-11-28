@@ -144,6 +144,32 @@ class SegmentPanelTest {
         assertFalse(panel.addSegment(new Segment(200, 100)));
     }
 
+    @Test
+    void fullInventoryDoesNotReserveExtraSegmentsAtMaximumThreshold() {
+        AtomicInteger allocated = new AtomicInteger(2);
+        AtomicInteger discarded = new AtomicInteger();
+        SegmentPanel panel = new SegmentPanel("full", 2, 100,
+            List.of(new Segment(0, 1), new Segment(1, 1)), (owner, count) -> {
+                assertTrue(count > 0);
+                for (int i = 0; i < count; i++) {
+                    if (!owner.addSegment(new Segment(allocated.getAndIncrement(), 1))) {
+                        discarded.incrementAndGet();
+                    }
+                }
+                owner.refillFinished();
+            });
+        assertEquals(0L, panel.getUid());
+        assertEquals(2, allocated.get());
+        for (int expected = 1; expected < 100; expected++) {
+            assertEquals(expected, panel.getUid());
+        }
+        int unused = allocated.get() - 100;
+        assertTrue(unused >= 0 && unused <= 2);
+        assertEquals(0, discarded.get());
+        System.out.printf("In-memory inventory: allocated=%d consumed=100 unused=%d discarded=%d%n",
+            allocated.get(), unused, discarded.get());
+    }
+
     private static List<Segment> segments(AtomicLong nextStart, int segmentNum) {
         return java.util.stream.IntStream.range(0, segmentNum)
             .mapToObj(index -> new Segment(nextStart.getAndAdd(100), 100))
