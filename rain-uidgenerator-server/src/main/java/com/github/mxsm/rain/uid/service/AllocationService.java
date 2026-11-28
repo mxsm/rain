@@ -11,6 +11,8 @@ import java.util.List;
  */
 public interface AllocationService {
 
+    long allocationId(String bizCode);
+
     List<Segment> getSegments(String bizCode, int segmentNum);
 
     boolean registerBizCode(String bizCode, int step);

@@ -21,6 +21,10 @@ public class AllocationDao {
         this.postgresql = "PostgreSQL".equals(sqlSessionFactory.getConfiguration().getDatabaseId());
     }
 
+    public Long findId(String bizCode) {
+        return mapper.findId(bizCode);
+    }
+
     public void register(String bizCode, int step) {
         AllocationEntity allocation = new AllocationEntity(bizCode);
         allocation.setStep(step);

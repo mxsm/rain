@@ -12,6 +12,8 @@ Dependency:
 
 A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
 
+Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.
+
 ## Remote Mode
 
 Remote mode is the default. The SDK calls Rain server APIs and supports endpoint round-robin, failure failover, timeouts, finite retries, token headers, and graceful shutdown.

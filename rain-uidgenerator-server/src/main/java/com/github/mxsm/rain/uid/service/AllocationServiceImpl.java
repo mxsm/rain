@@ -34,6 +34,15 @@ public class AllocationServiceImpl implements AllocationService {
     }
 
     @Override
+    public long allocationId(String bizCode) {
+        Long id = allocationDao.findId(bizCode);
+        if (id == null) {
+            throw new UidGenerateException(ErrorCode.BIZ_CODE_NOT_FOUND, "bizCode not registered: " + bizCode);
+        }
+        return id;
+    }
+
+    @Override
     public List<Segment> getSegments(String bizCode, int segmentNum) {
         long start = System.nanoTime();
         validateSegmentRequest(bizCode, segmentNum);
