@@ -23,7 +23,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String API_KEY_HEADER = "X-API-Key";
 
-    private static final String ADMIN_SEGMENT_REGISTER_PATH = "/api/v1/segment/rg";
+    static final String ADMIN_AUTHENTICATED = TokenAuthenticationFilter.class.getName() + ".adminAuthenticated";
 
     private final UidSecurityProperties properties;
 
@@ -38,8 +38,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = pathWithinApplication(request);
         return !properties.isEnabled()
-            || path.startsWith("/actuator/health")
-            || path.startsWith("/actuator/info");
+            || path.equals("/actuator/health") || path.startsWith("/actuator/health/")
+            || path.equals("/actuator/info");
     }
 
     @Override
@@ -48,26 +48,16 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         Set<String> allowedTokens = new HashSet<>(properties.getTokens());
         Set<String> adminTokens = new HashSet<>(properties.getAdminTokens());
         String token = resolveToken(request);
-        if (!StringUtils.hasText(token) || !isAuthorized(request, token, allowedTokens, adminTokens)) {
+        boolean admin = StringUtils.hasText(token) && adminTokens.contains(token);
+        if (!admin && (!StringUtils.hasText(token) || !allowedTokens.contains(token))) {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             objectMapper.writeValue(response.getOutputStream(),
                 Result.buildError(null, ErrorCode.UNAUTHORIZED, "Unauthorized"));
             return;
         }
+        request.setAttribute(ADMIN_AUTHENTICATED, admin);
         filterChain.doFilter(request, response);
-    }
-
-    private boolean isAuthorized(HttpServletRequest request, String token, Set<String> allowedTokens,
-        Set<String> adminTokens) {
-        if (isAdminEndpoint(request)) {
-            return adminTokens.contains(token);
-        }
-        return allowedTokens.contains(token) || adminTokens.contains(token);
-    }
-
-    private boolean isAdminEndpoint(HttpServletRequest request) {
-        return ADMIN_SEGMENT_REGISTER_PATH.equals(pathWithinApplication(request));
     }
 
     private String pathWithinApplication(HttpServletRequest request) {
