@@ -16,6 +16,7 @@ import com.github.mxsm.rain.uid.dao.SnowflakeNodeDao;
 import com.github.mxsm.rain.uid.entity.SnowflakeNodeEntity;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import com.github.mxsm.rain.uid.service.DefaultSnowflakeServerUidGeneratorImpl;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -64,6 +65,23 @@ abstract class DatabaseIntegrationTest {
     void stopServer() {
         if (application != null) {
             application.close();
+        }
+    }
+
+    @Test
+    void verifiesDatabaseVersion() throws SQLException {
+        try (var connection = database().createConnection("")) {
+            var metadata = connection.getMetaData();
+            String product = metadata.getDatabaseProductName();
+            System.out.printf("Rain integration database: %s %s%n", product, metadata.getDatabaseProductVersion());
+            switch (product) {
+                case "PostgreSQL" -> assertEquals(18, metadata.getDatabaseMajorVersion());
+                case "MySQL" -> {
+                    assertEquals(8, metadata.getDatabaseMajorVersion());
+                    assertEquals(4, metadata.getDatabaseMinorVersion());
+                }
+                default -> throw new AssertionError("Unexpected database: " + product);
+            }
         }
     }
 
