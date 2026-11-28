@@ -1,0 +1,403 @@
+{
+  "sourceBefore": "43d4f129f14b52b88fde2d4fcb96ff53df1a30c2",
+  "jdk": "Oracle JDK 25.0.5.0.3",
+  "jmh": "1.37",
+  "heap": "-Xms256m -Xmx512m",
+  "os": "Windows 11 build 26300",
+  "cpu": "Intel Core i7-11700K (8 cores, 16 logical processors)",
+  "benchmark": "SegmentClientCachedBenchmark.segmentCacheThread{1,8}",
+  "segmentLength": 10000,
+  "panelCapacity": 64,
+  "refillThresholdPercent": 30,
+  "warmup": "2 x 1 s",
+  "measurement": "3 x 2 s",
+  "gcForks": 2,
+  "profileForks": 1,
+  "versions": {
+    "baseline": {
+      "gc": {
+        "1": {
+          "opsPerSecond": 32513309.286,
+          "bytesPerOperation": 12.006466,
+          "opsPerSecondPerFork": [
+            [
+              33739144.588,
+              34248275.857,
+              32432255.802
+            ],
+            [
+              31879498.734,
+              31474474.005,
+              31306206.729
+            ]
+          ],
+          "bytesPerOperationPerFork": [
+            [
+              0.006469,
+              0.00639,
+              0.006557
+            ],
+            [
+              24.006351,
+              24.006436,
+              24.00659
+            ]
+          ]
+        },
+        "8": {
+          "opsPerSecond": 19564639.356,
+          "bytesPerOperation": 0.325288,
+          "opsPerSecondPerFork": [
+            [
+              19015729.512,
+              17962785.918,
+              18492191.567
+            ],
+            [
+              20624162.417,
+              20447876.032,
+              20845090.693
+            ]
+          ],
+          "bytesPerOperationPerFork": [
+            [
+              0.384614,
+              0.374572,
+              0.343514
+            ],
+            [
+              0.286494,
+              0.299728,
+              0.262806
+            ]
+          ]
+        }
+      },
+      "allocationProfiles": {
+        "1": {
+          "types": [],
+          "stacks": [],
+          "totalSamples": 2,
+          "totalEstimatedBytes": 14634528,
+          "matchingSamples": 0,
+          "matchingEstimatedBytes": 0
+        },
+        "8": {
+          "types": [
+            {
+              "samples": 174,
+              "estimatedBytes": 40810280,
+              "site": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode"
+            },
+            {
+              "samples": 1,
+              "estimatedBytes": 25864,
+              "site": "com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl$AsyncHandleTask"
+            }
+          ],
+          "stacks": [
+            {
+              "samples": 173,
+              "estimatedBytes": 40531792,
+              "site": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode :: java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire <- java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire <- java.util.concurrent.locks.ReentrantLock$Sync.lock <- java.util.concurrent.locks.ReentrantLock.lock <- java.util.concurrent.ArrayBlockingQueue.size <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.maybeRequestRefill <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.getUid <- com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl.getUidFromCacheOrElse"
+            },
+            {
+              "samples": 1,
+              "estimatedBytes": 278488,
+              "site": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode :: java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire <- java.util.concurrent.locks.AbstractQueuedSynchronizer.tryAcquireNanos <- java.util.concurrent.locks.ReentrantLock$Sync.tryLockNanos <- java.util.concurrent.locks.ReentrantLock.tryLock <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.switchSegment <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.getUid <- com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl.getUidFromCacheOrElse <- com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator.getUID"
+            },
+            {
+              "samples": 1,
+              "estimatedBytes": 25864,
+              "site": "com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl$AsyncHandleTask :: com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl.listener <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.maybeRequestRefill <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.switchSegment <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.getUid <- com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl.getUidFromCacheOrElse <- com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator.getUID <- com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl.getUIDFromLocalCache <- com.github.mxsm.rain.jmh.SegmentClientCachedBenchmark.segmentCacheThread8"
+            }
+          ],
+          "totalSamples": 193,
+          "totalEstimatedBytes": 82551560,
+          "matchingSamples": 175,
+          "matchingEstimatedBytes": 40836144
+        }
+      },
+      "additionalOneThreadGcAndJfr": [
+        {
+          "round": 1,
+          "gc": {
+            "opsPerSecond": 33837940.691,
+            "bytesPerOperation": 0.088596,
+            "opsPerSecondPerFork": [
+              [
+                33675501.985,
+                33871838.86,
+                33966481.229
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                0.226862,
+                0.006413,
+                0.032513
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [],
+            "stacks": [],
+            "totalSamples": 2,
+            "totalEstimatedBytes": 14633048,
+            "matchingSamples": 0,
+            "matchingEstimatedBytes": 0
+          }
+        },
+        {
+          "round": 2,
+          "gc": {
+            "opsPerSecond": 33814151.645,
+            "bytesPerOperation": 0.08876,
+            "opsPerSecondPerFork": [
+              [
+                33590962.622,
+                33529131.914,
+                34322360.397
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                0.227423,
+                0.006513,
+                0.032345
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [],
+            "stacks": [],
+            "totalSamples": 2,
+            "totalEstimatedBytes": 14633112,
+            "matchingSamples": 0,
+            "matchingEstimatedBytes": 0
+          }
+        },
+        {
+          "round": 3,
+          "gc": {
+            "opsPerSecond": 29038935.012,
+            "bytesPerOperation": 24.100823,
+            "opsPerSecondPerFork": [
+              [
+                29326480.871,
+                28853614.927,
+                28936709.239
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                24.259461,
+                24.006222,
+                24.036785
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [
+              {
+                "samples": 1701,
+                "estimatedBytes": 5697087144,
+                "site": "com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator$$Lambda"
+              }
+            ],
+            "stacks": [
+              {
+                "samples": 1701,
+                "estimatedBytes": 5697087144,
+                "site": "com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator$$Lambda :: java.lang.invoke.DirectMethodHandle.allocateInstance <- java.lang.invoke.DirectMethodHandle$Holder.newInvokeSpecial <- java.lang.invoke.Invokers$Holder.linkToTargetMethod <- com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator.getUID <- com.github.mxsm.rain.uid.client.service.SegmentUidGeneratorClientImpl.getUIDFromLocalCache <- com.github.mxsm.rain.jmh.SegmentClientCachedBenchmark.segmentCacheThread1 <- com.github.mxsm.rain.jmh.jmh_generated.SegmentClientCachedBenchmark_segmentCacheThread1_jmhTest.segmentCacheThread1_thrpt_jmhStub <- com.github.mxsm.rain.jmh.jmh_generated.SegmentClientCachedBenchmark_segmentCacheThread1_jmhTest.segmentCacheThread1_Throughput"
+              }
+            ],
+            "totalSamples": 1813,
+            "totalEstimatedBytes": 5722082784,
+            "matchingSamples": 1701,
+            "matchingEstimatedBytes": 5697087144
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "gc": {
+        "1": {
+          "opsPerSecond": 33620707.669,
+          "bytesPerOperation": 0.006161,
+          "opsPerSecondPerFork": [
+            [
+              33099824.184,
+              33401218.093,
+              33933656.287
+            ],
+            [
+              34012205.359,
+              33744442.817,
+              33532899.271
+            ]
+          ],
+          "bytesPerOperationPerFork": [
+            [
+              0.006304,
+              0.006128,
+              0.006158
+            ],
+            [
+              0.006164,
+              0.006121,
+              0.00609
+            ]
+          ]
+        },
+        "8": {
+          "opsPerSecond": 19649170.582,
+          "bytesPerOperation": 0.356231,
+          "opsPerSecondPerFork": [
+            [
+              20130684.396,
+              19698935.604,
+              19443279.563
+            ],
+            [
+              19872216.316,
+              19242256.096,
+              19507651.52
+            ]
+          ],
+          "bytesPerOperationPerFork": [
+            [
+              0.352152,
+              0.359721,
+              0.336572
+            ],
+            [
+              0.352929,
+              0.359257,
+              0.376758
+            ]
+          ]
+        }
+      },
+      "allocationProfiles": {
+        "1": {
+          "types": [],
+          "stacks": [],
+          "totalSamples": 2,
+          "totalEstimatedBytes": 14634432,
+          "matchingSamples": 0,
+          "matchingEstimatedBytes": 0
+        },
+        "8": {
+          "types": [
+            {
+              "samples": 167,
+              "estimatedBytes": 53467832,
+              "site": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode"
+            }
+          ],
+          "stacks": [
+            {
+              "samples": 167,
+              "estimatedBytes": 53467832,
+              "site": "java.util.concurrent.locks.AbstractQueuedSynchronizer$ExclusiveNode :: java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire <- java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire <- java.util.concurrent.locks.ReentrantLock$Sync.lock <- java.util.concurrent.locks.ReentrantLock.lock <- java.util.concurrent.ArrayBlockingQueue.size <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.maybeRequestRefill <- com.github.mxsm.rain.uid.core.segment.SegmentPanel.getUid <- com.github.mxsm.rain.uid.core.segment.SegmentUidGeneratorCacheDefaultImpl$Entry.tryGetUid"
+            }
+          ],
+          "totalSamples": 174,
+          "totalEstimatedBytes": 68585768,
+          "matchingSamples": 167,
+          "matchingEstimatedBytes": 53467832
+        }
+      },
+      "additionalOneThreadGcAndJfr": [
+        {
+          "round": 1,
+          "gc": {
+            "opsPerSecond": 31433017.071,
+            "bytesPerOperation": 0.09269,
+            "opsPerSecondPerFork": [
+              [
+                32055590.948,
+                31272137.292,
+                30971322.974
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                0.237247,
+                0.006256,
+                0.034568
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [],
+            "stacks": [],
+            "totalSamples": 2,
+            "totalEstimatedBytes": 14736216,
+            "matchingSamples": 0,
+            "matchingEstimatedBytes": 0
+          }
+        },
+        {
+          "round": 2,
+          "gc": {
+            "opsPerSecond": 28000313.906,
+            "bytesPerOperation": 0.097321,
+            "opsPerSecondPerFork": [
+              [
+                30313784.995,
+                24121251.86,
+                29565904.862
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                0.249707,
+                0.006506,
+                0.035749
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [],
+            "stacks": [],
+            "totalSamples": 1,
+            "totalEstimatedBytes": 14107848,
+            "matchingSamples": 0,
+            "matchingEstimatedBytes": 0
+          }
+        },
+        {
+          "round": 3,
+          "gc": {
+            "opsPerSecond": 31712448.397,
+            "bytesPerOperation": 0.092994,
+            "opsPerSecondPerFork": [
+              [
+                31782322.934,
+                31350757.572,
+                32004264.684
+              ]
+            ],
+            "bytesPerOperationPerFork": [
+              [
+                0.239201,
+                0.006212,
+                0.03357
+              ]
+            ]
+          },
+          "jfr": {
+            "types": [],
+            "stacks": [],
+            "totalSamples": 2,
+            "totalEstimatedBytes": 14631296,
+            "matchingSamples": 0,
+            "matchingEstimatedBytes": 0
+          }
+        }
+      ]
+    }
+  }
+}

@@ -23,8 +23,12 @@ final class BoundedCache<V> {
         this.onEvict = onEvict;
     }
 
+    V getIfPresent(String key) {
+        return values.get(key);
+    }
+
     V getOrLoad(String key, Function<String, V> loader) {
-        V existing = values.get(key);
+        V existing = getIfPresent(key);
         if (existing != null) {
             return existing;
         }
