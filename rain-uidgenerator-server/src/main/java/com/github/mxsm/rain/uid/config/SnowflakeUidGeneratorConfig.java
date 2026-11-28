@@ -25,6 +25,10 @@ public class SnowflakeUidGeneratorConfig {
     private Long machineId;
 
     private String podName;
+    private String nodeKey;
+    private long managedMinId;
+    private Long managedMaxId;
+    private long leaseMillis = 15000L;
 
     private long maxBackwardMillis = 1000L;
 
@@ -98,5 +102,37 @@ public class SnowflakeUidGeneratorConfig {
 
     public void setMaxBackwardMillis(long maxBackwardMillis) {
         this.maxBackwardMillis = maxBackwardMillis;
+    }
+
+    public String getNodeKey() {
+        return nodeKey;
+    }
+
+    public void setNodeKey(String nodeKey) {
+        this.nodeKey = nodeKey;
+    }
+
+    public long getManagedMinId() {
+        return managedMinId;
+    }
+
+    public void setManagedMinId(long managedMinId) {
+        this.managedMinId = managedMinId;
+    }
+
+    public Long getManagedMaxId() {
+        return managedMaxId;
+    }
+
+    public void setManagedMaxId(Long managedMaxId) {
+        this.managedMaxId = managedMaxId;
+    }
+
+    public long getLeaseMillis() {
+        return leaseMillis;
+    }
+
+    public void setLeaseMillis(long leaseMillis) {
+        this.leaseMillis = leaseMillis;
     }
 }
