@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,30 @@ class Http2RequesterTest {
         Config config = config(server.uri());
 
         assertEquals("POST", Http2Requester.executePOST(config, "/uid"));
+    }
+
+    @Test
+    void servesTwoCachedIdsWithOneReservationRequest() throws IOException {
+        AtomicInteger requests = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/segment/list/orders", exchange -> {
+            requests.incrementAndGet();
+            write(exchange, 200, """
+                {"status":"SUCCESS","success":true,"data":[
+                 {"segmentStartNum":5,"length":10,"ok":true},{"segmentStartNum":15,"length":10,"ok":true}]}
+                """);
+        });
+        server.start();
+        servers.add(server);
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(new TestServer(server).uri())
+            .setSegmentNum(2).setThreshold(0).build();
+        try {
+            assertEquals(5L, client.getSegmentUid("orders", false));
+            assertEquals(6L, client.getSegmentUid("orders", false));
+            assertEquals(1, requests.get());
+        } finally {
+            client.shutdown();
+        }
     }
 
     private Config config(String... uris) {

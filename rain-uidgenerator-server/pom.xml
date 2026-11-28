@@ -82,6 +82,12 @@
         </dependency>
 
         <dependency>
+            <groupId>com.github.mxsm</groupId>
+            <artifactId>rain-uidgenerator-client</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
