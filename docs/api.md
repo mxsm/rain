@@ -57,6 +57,8 @@ Authorization: Bearer <admin-token>
 
 `bizCode` is limited to 128 characters. Registration and allocation share the same business key, so `Orders`, `orders`, and `orders ` use one cursor. `step` must be positive.
 
+Pass the original business name to the SDK, including literal percent characters. Path clients must UTF-8 percent-encode each name as one path segment. For example, a literal space is %20 and a literal "%20" is %2520. Registration accepts slashes, backslashes and dot-only names as well. For these names use POST /api/v1/segment/uid?bizCode=... or GET /api/v1/segment/list?bizCode=...&segmentNum=... with a query-encoded value, including for names registered before these routes were introduced. The same query routes under /api/v2 return exact decimal strings. Upgrade servers before clients that need the query routes.
+
 ### Generate Segment UID
 
 ```http

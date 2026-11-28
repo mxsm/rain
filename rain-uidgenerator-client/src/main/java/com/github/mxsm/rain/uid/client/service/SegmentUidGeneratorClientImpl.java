@@ -11,7 +11,10 @@ import com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator;
 import com.github.mxsm.rain.uid.core.segment.Segment;
 import com.github.mxsm.rain.uid.core.segment.SegmentConsumerListener;
 import com.github.mxsm.rain.uid.core.segment.SegmentPanel;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,10 +67,10 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
     @Override
     public List<Segment> getSegments(String bizCode, int segmentNum) {
         try {
-            StringBuilder path = new StringBuilder(SEGMENTS_PATH).append(bizCode);
-            HashMap<String, String> params = new HashMap<>();
+            Map<String, String> params = new HashMap<>();
+            String path = businessPath(SEGMENTS_PATH, bizCode, params);
             params.put("segmentNum", String.valueOf(segmentNum));
-            String content = Http2Requester.executeGET(config, path.toString(), params);
+            String content = Http2Requester.executeGET(config, path, params);
             return SdkResponseReader.readSegments(content);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
@@ -93,9 +96,10 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
      */
     @Override
     public long getUID(String bizCode) throws UidGenerateException {
-        StringBuilder path = new StringBuilder(SEGMENT_UID_PATH).append(bizCode);
+        Map<String, String> params = new HashMap<>();
+        String path = businessPath(SEGMENT_UID_PATH, bizCode, params);
         try {
-            String content = Http2Requester.executePOST(config, path.toString());
+            String content = Http2Requester.executePOST(config, path, params);
             return SdkResponseReader.readId(content);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
@@ -104,6 +108,18 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
             throw new UidGenerateException("Get Uid from remote [URL=" + this.uidGeneratorServerUir + path + "] error",
                 e);
         }
+    }
+
+    private static String businessPath(String prefix, String bizCode, Map<String, String> params) {
+        if (bizCode == null || bizCode.isBlank()) {
+            throw new UidGenerateException(ErrorCode.VALIDATION_ERROR, "bizCode must not be blank");
+        }
+        if (bizCode.contains("/") || bizCode.contains("\\") || bizCode.equals(".") || bizCode.equals("..")) {
+            // Servlet containers may reject or normalize these names inside a URL path.
+            params.put("bizCode", bizCode);
+            return prefix.substring(0, prefix.length() - 1);
+        }
+        return prefix + URLEncoder.encode(bizCode, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     public long getUIDFromLocalCache(String bizCode) throws UidGenerateException {

@@ -183,6 +183,27 @@ abstract class DatabaseIntegrationTest {
         }
     }
 
+    @Test
+    void sdkUsesTheExactRegisteredBusinessNameAcrossBothHttpRoutes() {
+        String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
+        allocations.registerBizCode("path-prefix", 10);
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2).setThreshold(0).build();
+        try {
+            for (String key : List.of("path-prefix west", "path-prefix?west", "path-prefix#west",
+                "path-prefix%20", "path-prefix中文", "path-prefix/west", "path-prefix\\west", "..")) {
+                allocations.registerBizCode(key, 10);
+                assertEquals(1L, client.getSegmentUid(key));
+                long reservationStart = cursor(key);
+                assertTrue(reservationStart > 1);
+                assertEquals(reservationStart, client.getSegmentUid(key, false));
+                assertEquals(reservationStart + 20, cursor(key));
+                assertEquals(1L, cursor("path-prefix"));
+            }
+        } finally {
+            client.shutdown();
+        }
+    }
+
     private long cursor(String bizCode) {
         return jdbc.queryForObject("SELECT max_id FROM mxsm_allocation WHERE biz_code = ?", Long.class, bizCode);
     }

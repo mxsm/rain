@@ -39,6 +39,10 @@ public class Http2Requester {
         return execute(config, "POST", path, null);
     }
 
+    public static String executePOST(Config config, String path, Map<String, String> params) {
+        return execute(config, "POST", path, params);
+    }
+
     private static String execute(Config config, String method, String path, Map<String, String> params) {
         List<URI> endpoints = config.getUidGeneratorServerUris();
         if (endpoints == null || endpoints.isEmpty()) {
