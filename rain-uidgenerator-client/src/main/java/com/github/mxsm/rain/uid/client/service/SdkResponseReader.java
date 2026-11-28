@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
+import com.github.mxsm.rain.uid.client.exception.UidServerException;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.common.Result;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
@@ -47,7 +50,7 @@ final class SdkResponseReader {
                 throw invalidResponse("Server response is missing its status");
             }
             if (!envelope.isSuccess()) {
-                throw invalidResponse("Server returned " + envelope.getCode() + ": " + envelope.getMsg());
+                throw new UidServerException(200, envelope.getCode(), envelope.getMsg(), null);
             }
             if (envelope.getData() == null) {
                 throw invalidResponse("Successful server response is missing its data");
@@ -56,6 +59,24 @@ final class SdkResponseReader {
         } catch (IOException ex) {
             throw new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE, "Invalid server response", ex);
         }
+    }
+
+    static UidGenerateException requestFailure(ClientHttpRequestException ex) {
+        if (ex.getHttpStatus() == 0) {
+            return new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE, ex.getMessage(), ex);
+        }
+        String code = null;
+        String message = null;
+        try {
+            JsonNode body = MAPPER.readTree(ex.getResponseBody());
+            if (body != null && body.isObject()) {
+                code = body.path("code").textValue();
+                message = body.path("msg").textValue();
+            }
+        } catch (IOException ignored) {
+            // A proxy may supply a non-JSON response; the HTTP status is still meaningful.
+        }
+        return new UidServerException(ex.getHttpStatus(), code, message, ex);
     }
 
     private static UidGenerateException invalidResponse(String message) {

@@ -69,8 +69,7 @@ public class Http2Requester {
                     return response.body();
                 }
                 markUnhealthy(baseUri, config.getFailurePenalty());
-                lastError = new ClientHttpRequestException(
-                    "HTTP Code:" + response.statusCode() + ", Message:" + response.body());
+                lastError = new ClientHttpRequestException(response.statusCode(), response.body());
             } catch (IOException ex) {
                 markUnhealthy(baseUri, config.getFailurePenalty());
                 lastError = new ClientHttpRequestException("HTTP request failed: " + uri, ex);
