@@ -41,6 +41,8 @@ try {
 
 `setUidGeneratorServerUir` is kept for compatibility but is deprecated. Use `setUidGeneratorServerUris`.
 
+Each client takes a snapshot at construction. To reuse a builder, build the first client, set the second endpoint and token on the builder, then call `build()` again. The first client keeps its own endpoint list, token and timeouts. Shut down both clients when finished.
+
 ## Local Segment Cache
 
 Local segment mode fetches batches from the server and generates IDs in-process:
