@@ -24,6 +24,14 @@ final class SdkResponseReader {
     private SdkResponseReader() {
     }
 
+    static String readAllocationIdentity(String response) {
+        String identity = readData(response, new TypeReference<Result<String>>() {});
+        if (identity.isBlank()) {
+            throw invalidResponse("Missing allocation identity");
+        }
+        return identity;
+    }
+
     static long readId(String response) {
         return readData(response, new TypeReference<Result<Long>>() {});
     }

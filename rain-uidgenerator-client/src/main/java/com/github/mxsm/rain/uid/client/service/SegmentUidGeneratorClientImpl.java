@@ -40,12 +40,21 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
     private ExecutorService executorService;
 
     public SegmentUidGeneratorClientImpl(final Config config) {
-        super(config.getSegmentNum());
+        super(config.getSegmentNum(), config.isResolveSegmentIdentity() ? name -> resolveIdentity(config, name) : null);
         this.config = config;
         this.uidGeneratorServerUir = config.getUidGeneratorServerUir();
         this.threshold = config.getThreshold();
         this.executorService = Executors.newFixedThreadPool(Math.max(1, config.getPrefetchThreads()),
             new PrefetchThreadFactory());
+    }
+
+    private static String resolveIdentity(Config config, String bizCode) {
+        try {
+            return SdkResponseReader.readAllocationIdentity(Http2Requester.executeGET(config,
+                "/api/v1/segment/identity", java.util.Map.of("bizCode", bizCode)));
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
+        }
     }
 
     @Override

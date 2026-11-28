@@ -106,3 +106,5 @@ try {
 Known codes such as BIZ_CODE_NOT_FOUND retain their existing enum. A new server code keeps its original spelling in getServerCode() and maps to UPSTREAM_UNAVAILABLE. A gateway response without a Rain code has a null serverCode and retains its HTTP status.
 
 Other generation failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
+
+Enable `setResolveSegmentIdentity(true)` after all configured endpoints support the identity query and share one database writer. The client resolves each new spelling and reuses one local panel per allocation row. The default uses the original v1 calls and works with older servers.

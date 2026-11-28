@@ -118,6 +118,11 @@ class UidControllerResponseTest {
     private AllocationService allocationService() {
         return new AllocationService() {
             @Override
+            public long allocationId(String bizCode) {
+                return 1L;
+            }
+
+            @Override
             public List<Segment> getSegments(String bizCode, int segmentNum) {
                 return List.of(new Segment(Long.MAX_VALUE, 1));
             }

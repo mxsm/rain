@@ -71,6 +71,11 @@ public class SegmentUidGeneratorController {
         return createUid(bizCode);
     }
 
+    @GetMapping("/v1/segment/identity")
+    public Result<String> allocationIdentity(@RequestParam("bizCode") @NotBlank String bizCode) {
+        return Result.buildSuccess(Long.toString(allocationService.allocationId(bizCode)));
+    }
+
     @GetMapping("/v1/segment/list/{bizCode}")
     public Result<List<Segment>> getStep(@PathVariable("bizCode") @NotBlank String bizCode,
         @RequestParam("segmentNum") @Min(1) @Max(10000) Integer segmentNum) {

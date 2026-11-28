@@ -183,6 +183,34 @@ abstract class DatabaseIntegrationTest {
         }
     }
 
+    @Test
+    void equivalentDatabaseKeysUseOneInitialReservationPerCache() throws Exception {
+        String name = "identity-cafe";
+        allocations.registerBizCode(name, 500);
+        allocations.registerBizCode("identity-other", 500);
+        List<String> aliases = List.of(name, "IDENTITY-CAFE", "identity-café", "identity-cafe  ");
+        var call = new java.util.concurrent.atomic.AtomicInteger();
+        var generator = application.getBean(com.github.mxsm.rain.uid.core.SegmentUidGenerator.class);
+        var ids = concurrently(16, () -> generator.getUID(aliases.get(call.getAndIncrement() % aliases.size())));
+        assertEquals(16, new java.util.HashSet<>(ids).size());
+        int capacity = application.getBean(com.github.mxsm.rain.uid.config.SegmentUidGeneratorConfig.class).getCacheSize();
+        long initial = 1L + capacity * 500L;
+        assertEquals(initial, cursor(name));
+        assertNotEquals(allocations.allocationId(name), allocations.allocationId("identity-other"));
+
+        String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
+        UidClient sdk = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2)
+            .setThreshold(0).setResolveSegmentIdentity(true).build();
+        try {
+            for (int i = 0; i < aliases.size(); i++) {
+                assertEquals(initial + i, sdk.getSegmentUid(aliases.get(i), false));
+            }
+            assertEquals(initial + 1000, cursor(name));
+        } finally {
+            sdk.shutdown();
+        }
+    }
+
     private long cursor(String bizCode) {
         return jdbc.queryForObject("SELECT max_id FROM mxsm_allocation WHERE biz_code = ?", Long.class, bizCode);
     }

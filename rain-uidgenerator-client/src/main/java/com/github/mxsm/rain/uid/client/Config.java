@@ -48,6 +48,8 @@ public class Config {
     //get segment number from remote server
     private int segmentNum = 16;
 
+    private boolean resolveSegmentIdentity;
+
     //threshold of get segment from remote
     private int threshold = 30;
 
@@ -93,6 +95,7 @@ public class Config {
         this.prefetchThreads = source.prefetchThreads;
         this.segmentWaitTimeoutMillis = source.segmentWaitTimeoutMillis;
         this.segmentNum = source.segmentNum;
+        this.resolveSegmentIdentity = source.resolveSegmentIdentity;
         this.threshold = source.threshold;
         this.timestampBits = source.timestampBits;
         this.machineIdBits = source.machineIdBits;
@@ -101,6 +104,14 @@ public class Config {
         this.epoch = source.epoch;
         this.snowflakeUidFromRemote = source.snowflakeUidFromRemote;
         this.segmentUidFromRemote = source.segmentUidFromRemote;
+    }
+
+    public boolean isResolveSegmentIdentity() {
+        return resolveSegmentIdentity;
+    }
+
+    public void setResolveSegmentIdentity(boolean enabled) {
+        this.resolveSegmentIdentity = enabled;
     }
 
     public int getSegmentNum() {

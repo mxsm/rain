@@ -125,3 +125,5 @@ const { data: id } = await response.json();
 const byId = new Map([[id, order]]);
 const exact = BigInt(id);
 ```
+
+GET `/api/v1/segment/identity?bizCode=orders` returns the registered allocation row ID as a decimal string in the v1 success envelope. The database uses its existing equality rules. The lookup does not advance the cursor. An unknown code returns 404. Identity is scoped to a single database writer.
