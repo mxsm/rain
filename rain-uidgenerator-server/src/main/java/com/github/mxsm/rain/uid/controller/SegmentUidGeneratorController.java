@@ -64,6 +64,11 @@ public class SegmentUidGeneratorController {
         return uid;
     }
 
+    @PostMapping("/v1/segment/uid")
+    public Result<Long> createUidByQuery(@RequestParam("bizCode") @NotBlank String bizCode) {
+        return createUid(bizCode);
+    }
+
     /**
      * @deprecated UID generation has side effects. Use POST /api/v1/segment/uid/{bizCode}.
      */
@@ -94,5 +99,22 @@ public class SegmentUidGeneratorController {
     }
 
     public record ExactSegment(String segmentStartNum, int length) {
+    }
+
+    @GetMapping("/v1/segment/list")
+    public Result<List<Segment>> getSegmentsByQuery(@RequestParam("bizCode") @NotBlank String bizCode,
+        @RequestParam("segmentNum") @Min(1) @Max(10000) Integer segmentNum) {
+        return getStep(bizCode, segmentNum);
+    }
+
+    @PostMapping("/v2/segment/uid")
+    public Result<String> createExactUidByQuery(@RequestParam("bizCode") @NotBlank String bizCode) {
+        return createExactUid(bizCode);
+    }
+
+    @GetMapping("/v2/segment/list")
+    public Result<List<ExactSegment>> getExactSegmentsByQuery(@RequestParam("bizCode") @NotBlank String bizCode,
+        @RequestParam("segmentNum") @Min(1) @Max(10000) Integer segmentNum) {
+        return getExactSegments(bizCode, segmentNum);
     }
 }

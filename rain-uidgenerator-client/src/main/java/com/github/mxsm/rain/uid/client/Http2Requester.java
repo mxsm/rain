@@ -40,6 +40,10 @@ public class Http2Requester {
         return execute(config, "POST", path, null, false);
     }
 
+    public static String executePOST(Config config, String path, Map<String, String> params) {
+        return execute(config, "POST", path, params, false);
+    }
+
     public static String executeReservationGET(Config config, String path, Map<String, String> params) {
         return execute(config, "GET", path, params, false);
     }
