@@ -8,7 +8,7 @@ A segment cache miss uses one monotonic wait budget across lock acquisition, seg
 
 ## Runtime Model
 
-- Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`.
+- Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`. For new hot business codes, measure writer traffic and unused IDs against the restart budget. [Segment sizing experiment](segment-sizing.md)
 - Snowflake mode uses a deterministic worker ID. In Kubernetes production deployment, the StatefulSet pod ordinal is the worker ID.
 - Service replicas can scale horizontally as long as the replica count is within the configured `machine-id-bits` range.
 
