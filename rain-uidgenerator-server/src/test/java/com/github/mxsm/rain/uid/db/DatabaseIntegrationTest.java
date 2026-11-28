@@ -252,14 +252,9 @@ abstract class DatabaseIntegrationTest {
     @Test
     void sdkUsesTheGeneratingServersSnowflakeLayout() {
         assertSdkParseMatches(application);
-        try (var custom = startApplication(database(), "--RAIN_UID_SNOWFLAKE_EPOCH=2020-01-01",
-            "--RAIN_UID_SNOWFLAKE_TIMESTAMP_BITS=42", "--RAIN_UID_SNOWFLAKE_MACHINE_ID_BITS=9",
-            "--mxsm.uid.snowflake.node-key=sdk-custom-layout", "--RAIN_UID_SNOWFLAKE_MACHINE_ID=5")) {
-            assertSdkParseMatches(custom);
-        }
     }
 
-    private void assertSdkParseMatches(ConfigurableApplicationContext server) {
+    static void assertSdkParseMatches(ConfigurableApplicationContext server) {
         String base = "http://127.0.0.1:" + server.getEnvironment().getProperty("local.server.port");
         UidClient client = UidClient.builder().setUidGeneratorServerUris(base).build();
         try {
