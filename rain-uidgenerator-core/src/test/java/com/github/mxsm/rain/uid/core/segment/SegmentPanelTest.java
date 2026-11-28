@@ -137,6 +137,38 @@ class SegmentPanelTest {
     }
 
     @Test
+    void drainedDeliveryCanTriggerNextRefillWhenFirstOwnerFinishes() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        CountDownLatch waiting = new CountDownLatch(1);
+        var readerThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
+        AtomicInteger clockReads = new AtomicInteger();
+        SegmentPanel panel = new SegmentPanel("single", 1, 50, List.of(), (owner, count) -> {
+            int generation = requests.incrementAndGet();
+            owner.addSegment(new Segment(generation, 1));
+            if (generation > 1) {
+                owner.refillFinished();
+            }
+        }, 2_000, () -> {
+            if (Thread.currentThread() == readerThread.get() && clockReads.incrementAndGet() == 3) {
+                waiting.countDown();
+            }
+            return System.nanoTime();
+        });
+        assertEquals(1L, panel.getUid());
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            Future<Long> second = executor.submit(() -> {
+                readerThread.set(Thread.currentThread());
+                return panel.getUid();
+            });
+            assertTrue(waiting.await(1, TimeUnit.SECONDS));
+            assertEquals(1, requests.get());
+            panel.refillFinished();
+            assertEquals(2L, second.get(1, TimeUnit.SECONDS));
+            assertEquals(2, requests.get());
+        }
+    }
+
+    @Test
     void reportsRejectedSegmentsWhenQueueIsFull() {
         SegmentPanel panel = new SegmentPanel("biz", 1, 50, List.of(new Segment(1, 100)), null);
 
