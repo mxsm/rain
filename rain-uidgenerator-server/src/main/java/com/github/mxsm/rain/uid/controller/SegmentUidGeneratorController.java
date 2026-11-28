@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Segment UID API.
  */
 @RestController
-@RequestMapping("/api/v1/segment")
+@RequestMapping("/api")
 @Validated
 public class SegmentUidGeneratorController {
 
@@ -41,30 +41,51 @@ public class SegmentUidGeneratorController {
         this.uidMetrics = uidMetrics;
     }
 
-    @PostMapping("/rg")
+    @PostMapping("/v1/segment/rg")
     public Result<Boolean> registerBizCode(@RequestBody @Valid BizCodeRegisterReqDto params) {
         return Result.buildSuccess(allocationService.registerBizCode(params.getBizCode(), params.getStep()));
     }
 
-    @PostMapping("/uid/{bizCode}")
+    @PostMapping("/v1/segment/uid/{bizCode}")
     public Result<Long> createUid(@PathVariable("bizCode") @NotBlank String bizCode) {
+        return Result.buildSuccess(generateUid(bizCode));
+    }
+
+    @PostMapping("/v2/segment/uid/{bizCode}")
+    public Result<String> createExactUid(@PathVariable("bizCode") @NotBlank String bizCode) {
+        return Result.buildSuccess(Long.toString(generateUid(bizCode)));
+    }
+
+    private long generateUid(String bizCode) {
         long uid = segmentUidGenerator.getUID(bizCode);
         uidMetrics.recordSegmentGenerated();
-        return Result.buildSuccess(uid);
+        return uid;
     }
 
     /**
      * @deprecated UID generation has side effects. Use POST /api/v1/segment/uid/{bizCode}.
      */
     @Deprecated(since = "1.0.1", forRemoval = false)
-    @GetMapping("/uid/{bizCode}")
+    @GetMapping("/v1/segment/uid/{bizCode}")
     public Result<Long> getUid(@PathVariable("bizCode") @NotBlank String bizCode) {
         return createUid(bizCode);
     }
 
-    @GetMapping("/list/{bizCode}")
+    @GetMapping("/v1/segment/list/{bizCode}")
     public Result<List<Segment>> getStep(@PathVariable("bizCode") @NotBlank String bizCode,
         @RequestParam("segmentNum") @Min(1) @Max(10000) Integer segmentNum) {
         return Result.buildSuccess(allocationService.getSegments(bizCode, segmentNum));
+    }
+
+    @GetMapping("/v2/segment/list/{bizCode}")
+    public Result<List<ExactSegment>> getExactSegments(@PathVariable("bizCode") @NotBlank String bizCode,
+        @RequestParam("segmentNum") @Min(1) @Max(10000) Integer segmentNum) {
+        List<ExactSegment> segments = allocationService.getSegments(bizCode, segmentNum).stream()
+            .map(segment -> new ExactSegment(Long.toString(segment.getSegmentStartNum()), segment.getLength()))
+            .toList();
+        return Result.buildSuccess(segments);
+    }
+
+    public record ExactSegment(String segmentStartNum, int length) {
     }
 }

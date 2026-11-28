@@ -1,14 +1,12 @@
 package com.github.mxsm.rain.uid.client.service;
 
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.mxsm.rain.uid.client.Config;
 import com.github.mxsm.rain.uid.client.Http2Requester;
+import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
 
 import com.github.mxsm.rain.uid.core.SegmentUidGenerator;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
-import com.github.mxsm.rain.uid.core.common.Result;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
 import com.github.mxsm.rain.uid.core.segment.AbstractSegmentUidGenerator;
 import com.github.mxsm.rain.uid.core.segment.Segment;
@@ -28,8 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator implements SegmentUidGenerator,
     SegmentConsumerListener {
-
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     public static final String SEGMENT_UID_PATH = "/api/v1/segment/uid/";
 
@@ -73,13 +69,9 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
             HashMap<String, String> params = new HashMap<>();
             params.put("segmentNum", String.valueOf(segmentNum));
             String content = Http2Requester.executeGET(config, path.toString(), params);
-            Result<List<Segment>> result = OBJECT_MAPPER.readValue(content, new TypeReference<>() {
-            });
-            if (!result.isSuccess()) {
-                throw new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE,
-                    "Segment server returned " + result.getCode() + ": " + result.getMsg());
-            }
-            return result.getData();
+            return SdkResponseReader.readSegments(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;
@@ -107,13 +99,9 @@ public class SegmentUidGeneratorClientImpl extends AbstractSegmentUidGenerator i
         StringBuilder path = new StringBuilder(SEGMENT_UID_PATH).append(bizCode);
         try {
             String content = Http2Requester.executePOST(config, path.toString());
-            Result<Long> result = OBJECT_MAPPER.readValue(content, new TypeReference<>() {
-            });
-            if (!result.isSuccess()) {
-                throw new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE,
-                    "Segment server returned " + result.getCode() + ": " + result.getMsg());
-            }
-            return result.getData();
+            return SdkResponseReader.readId(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;

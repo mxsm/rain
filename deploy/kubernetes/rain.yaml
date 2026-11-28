@@ -95,7 +95,7 @@ spec:
             - configMapRef:
                 name: rain-uidgenerator-config
             - secretRef:
-              name: rain-uidgenerator-secret
+                name: rain-uidgenerator-secret
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

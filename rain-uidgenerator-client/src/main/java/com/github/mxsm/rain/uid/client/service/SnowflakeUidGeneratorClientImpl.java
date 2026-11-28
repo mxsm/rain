@@ -1,11 +1,9 @@
 package com.github.mxsm.rain.uid.client.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.mxsm.rain.uid.client.Config;
 import com.github.mxsm.rain.uid.client.Http2Requester;
+import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
-import com.github.mxsm.rain.uid.core.common.Result;
 import com.github.mxsm.rain.uid.core.SnowflakeUidGenerator;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
 import com.github.mxsm.rain.uid.core.exception.UidUnavailableException;
@@ -18,8 +16,6 @@ import com.github.mxsm.rain.uid.core.snowflake.AbstractSnowflakeUidGenerator;
  * @Since 1.0.0
  */
 public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerator implements SnowflakeUidGenerator {
-
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     public static final String SNOWFLAKE_UDI_PATH = "/api/v1/snowflake/uid";
 
@@ -64,13 +60,9 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
     public long getUidFromRemote() {
         try {
             String content = Http2Requester.executePOST(config, SNOWFLAKE_UDI_PATH);
-            Result<Long> result = OBJECT_MAPPER.readValue(content, new TypeReference<>() {
-            });
-            if (!result.isSuccess()) {
-                throw new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE,
-                    "Snowflake server returned " + result.getCode() + ": " + result.getMsg());
-            }
-            return result.getData();
+            return SdkResponseReader.readId(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;

@@ -107,4 +107,23 @@ Authorization: Bearer <token>
 
 Returns timestamp, machine ID, and sequence.
 
+## Decimal-string IDs for JavaScript
+
+Consumers can opt into the following v2 routes. They use the same authentication, error envelope and cache policy as v1. The v1 routes keep their numeric fields. Create business codes through the existing v1 registration route.
+
+| Route | Exact decimal string |
+| --- | --- |
+| POST /api/v2/snowflake/uid | data |
+| POST /api/v2/segment/uid/{bizCode} | data |
+| GET /api/v2/snowflake/parse/{uid} | data.uid |
+| GET /api/v2/segment/list/{bizCode}?segmentNum=2 | data[].segmentStartNum |
+
+Keep the original string as an object or map key. Use BigInt for arithmetic.
+
+```js
+const { data: id } = await response.json();
+const byId = new Map([[id, order]]);
+const exact = BigInt(id);
+```
+
 Missing required query parameters, invalid path or query parameter types, and unreadable JSON bodies return HTTP 400. For example, GET `/api/v1/segment/list/orders` without `segmentNum` returns a response containing `{"status":"EXCEPTION","code":"VALIDATION_ERROR","data":null,"msg":"Missing parameter segmentNum"}`.

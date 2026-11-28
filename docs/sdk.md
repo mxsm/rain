@@ -39,7 +39,11 @@ try {
 }
 ```
 
+The SDK reads generation results from the response status and 64-bit ID or reserved ranges. Additional server response fields are accepted. A successful response missing its ID or range bounds raises an upstream error.
+
 `setUidGeneratorServerUir` is kept for compatibility but is deprecated. Use `setUidGeneratorServerUris`.
+
+Each client takes a snapshot at construction. To reuse a builder, build the first client, set the second endpoint and token on the builder, then call `build()` again. The first client keeps its own endpoint list, token and timeouts. Shut down both clients when finished.
 
 ## Local Segment Cache
 
@@ -87,4 +91,18 @@ The worker ID must be within the configured `machineIdBits` range. Invalid or mi
 
 ## Error Handling
 
-Server-side failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
+When a Rain endpoint returns an error, the SDK throws `UidServerException`, a subtype of `UidGenerateException`. Use these accessors for diagnostics:
+
+```java
+try {
+    client.getSegmentUid("orders");
+} catch (UidServerException ex) {
+    int httpStatus = ex.getHttpStatus();
+    ErrorCode category = ex.getErrorCode();
+    String serverCode = ex.getServerCode();
+}
+```
+
+Known codes such as BIZ_CODE_NOT_FOUND retain their existing enum. A new server code keeps its original spelling in getServerCode() and maps to UPSTREAM_UNAVAILABLE. A gateway response without a Rain code has a null serverCode and retains its HTTP status.
+
+Other generation failures are converted to `UidGenerateException` or `UidUnavailableException`. Remote server error envelopes are parsed with Jackson, not fastjson.
