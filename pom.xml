@@ -15,12 +15,12 @@
         <module>distribution</module>
     </modules>
 
-    <url>https//blog.ljbmxsm.com/</url>
+    <url>https://github.com/mxsm/rain</url>
 
     <scm>
-        <url>git@github.com:mxsm/rain.git</url>
-        <connection>scm:git@github.com:mxsm/rain.git</connection>
-        <developerConnection>scm:git@github.com:mxsm/rain.git</developerConnection>
+        <url>https://github.com/mxsm/rain</url>
+        <connection>scm:git:https://github.com/mxsm/rain.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/mxsm/rain.git</developerConnection>
         <tag>HEAD</tag>
     </scm>
 
@@ -181,14 +181,17 @@
 
     <profiles>
         <profile>
-            <id>release-ossrh</id> <!-- deploy to ossrh -->
+            <id>release-central</id>
+            <properties>
+                <central.skipUpload>true</central.skipUpload>
+            </properties>
             <build>
                 <plugins>
                     <!-- Source -->
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-source-plugin</artifactId>
-                        <version>3.2.1</version>
+                        <version>3.3.1</version>
                         <executions>
                             <execution>
                                 <phase>package</phase>
@@ -202,7 +205,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>
-                        <version>3.3.1</version>
+                        <version>3.12.0</version>
                         <executions>
                             <execution>
                                 <phase>package</phase>
@@ -210,7 +213,7 @@
                                     <goal>jar</goal>
                                 </goals>
                                 <configuration>
-                                    <additionalJOption>-Xdoclint:none</additionalJOption>
+                                    <doclint>none</doclint>
                                 </configuration>
                             </execution>
                         </executions>
@@ -219,7 +222,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.0.1</version>
+                        <version>3.2.8</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -228,41 +231,27 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
-                                    <!-- Prevent `gpg` from using pinentry programs -->
-                                    <gpgArguments>
-                                        <arg>--pinentry-mode</arg>
-                                        <arg>loopback</arg>
-                                    </gpgArguments>
+                                    <bestPractices>true</bestPractices>
                                 </configuration>
                             </execution>
                         </executions>
                     </plugin>
 
                     <plugin>
-                        <groupId>org.sonatype.plugins</groupId>
-                        <artifactId>nexus-staging-maven-plugin</artifactId>
-                        <version>1.6.13</version>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
-                            <serverId>ossrh</serverId>
-                            <nexusUrl>https://oss.sonatype.org/</nexusUrl>
-                            <autoReleaseAfterClose>false</autoReleaseAfterClose>
+                            <publishingServerId>central</publishingServerId>
+                            <skipUpload>${central.skipUpload}</skipUpload>
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                            <checksums>all</checksums>
                         </configuration>
                     </plugin>
                 </plugins>
             </build>
-            <distributionManagement>
-                <snapshotRepository>
-                    <id>ossrh</id>
-                    <name>Central Repository OSSRH</name>
-                    <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-                </snapshotRepository>
-                <repository>
-                    <id>ossrh</id>
-                    <name>Central Repository OSSRH</name>
-                    <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-                </repository>
-            </distributionManagement>
         </profile>
         <profile>
             <id>release-github</id> <!-- deploy to github -->
