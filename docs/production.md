@@ -2,11 +2,21 @@
 
 Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 18 writer.
 
+A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
+
 ## Runtime Model
 
 - Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`.
 - Snowflake mode uses a deterministic worker ID. In Kubernetes production deployment, the StatefulSet pod ordinal is the worker ID.
 - Service replicas can scale horizontally as long as the replica count is within the configured `machine-id-bits` range.
+
+### Snowflake worker ownership
+
+All server instances in one UID domain must use the same database writer. Each server claims a worker before issuing IDs, including explicit IDs and StatefulSet ordinals. Two servers requesting the same live ID cannot start together. The claim uses a unique process generation, database time and a local monotonic deadline. A server whose renewed lease cannot be confirmed stops issuing before expiry. A fenced process requires a restart. Keep the writer clock disciplined and prevent large forward time steps.
+
+In non-container mode an optional `RAIN_UID_SNOWFLAKE_NODE_KEY` gives an instance a stable mapping independent of its listening address and port. Use a distinct key for each replica that needs a persistent mapping. With no key, the registry assigns a free worker. IPv4, IPv6 and dynamic HTTP ports do not affect selection. A worker allocated this way may change after restart. An explicit machine ID takes precedence over a logical key. The server-managed range defaults to all representable IDs. Set `RAIN_UID_SNOWFLAKE_MANAGED_MIN_ID` and `RAIN_UID_SNOWFLAKE_MANAGED_MAX_ID` consistently across replicas and reserve a disjoint range for offline SDK clients, which cannot participate in the database lease.
+
+V2 reserves all legacy numeric assignments. Before upgrading a shared worker domain, drain earlier binaries that do not check claims. To adopt an existing physical worker mapping set the node key to `legacy:<host_name>:<port>` using the values in `mxsm_snowfalke_node`, or set the explicit historical machine ID. When transferring the service to another writer, stop all owners, preserve `rain_worker` and the legacy mappings, then start the new owners. The lease limits overlapping owners. For a restart on an old worker, establish that its clock has progressed beyond the last timestamp issued by the former process.
 
 ## Required Environment
 
@@ -40,6 +50,8 @@ Enable token authentication in production:
 
 - `RAIN_UID_TOKENS`: generation/read tokens.
 - `RAIN_UID_ADMIN_TOKENS`: admin tokens. Required for `POST /api/v1/segment/rg`.
+
+The container and distribution launcher default to the prod profile. When starting the JAR directly, set `SPRING_PROFILES_ACTIVE=prod`. Production token authentication requires issued values for both roles. Missing values, unresolved placeholders and example tokens stop startup before readiness. Replace the sample Secret with credentials from your secret store before starting pods.
 
 Do not store real secrets in Kubernetes manifests. Use External Secrets, Sealed Secrets, your cloud secret manager, or manually created Kubernetes Secrets.
 

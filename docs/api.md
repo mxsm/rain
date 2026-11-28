@@ -34,7 +34,7 @@ Authorization: Bearer <token>
 X-API-Key: <token>
 ```
 
-Generation and read endpoints accept `mxsm.uid.security.tokens` or `mxsm.uid.security.admin-tokens`. The admin endpoint `POST /api/v1/segment/rg` accepts only `admin-tokens`.
+Generation and read endpoints accept `mxsm.uid.security.tokens` or `mxsm.uid.security.admin-tokens`. The admin endpoint `POST /api/v1/segment/rg` accepts only `admin-tokens`. Requests with a missing token or a generation-only token return HTTP 401 with code `UNAUTHORIZED` and leave the business code unregistered.
 
 `/actuator/health/**` and `/actuator/info` do not require a token.
 
@@ -125,3 +125,5 @@ const { data: id } = await response.json();
 const byId = new Map([[id, order]]);
 const exact = BigInt(id);
 ```
+
+Missing required query parameters, invalid path or query parameter types, and unreadable JSON bodies return HTTP 400. For example, GET `/api/v1/segment/list/orders` without `segmentNum` returns a response containing `{"status":"EXCEPTION","code":"VALIDATION_ERROR","data":null,"msg":"Missing parameter segmentNum"}`.

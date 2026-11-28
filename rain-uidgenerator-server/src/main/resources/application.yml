@@ -60,6 +60,10 @@ mxsm:
       time-bits-second: ${RAIN_UID_SNOWFLAKE_TIME_BITS_SECOND:false}
       epoch: ${RAIN_UID_SNOWFLAKE_EPOCH:2022-05-01}
       machine-id: ${RAIN_UID_SNOWFLAKE_MACHINE_ID:}
+      node-key: ${RAIN_UID_SNOWFLAKE_NODE_KEY:}
+      managed-min-id: ${RAIN_UID_SNOWFLAKE_MANAGED_MIN_ID:0}
+      managed-max-id: ${RAIN_UID_SNOWFLAKE_MANAGED_MAX_ID:}
+      lease-millis: ${RAIN_UID_SNOWFLAKE_LEASE_MS:15000}
       pod-name: ${HOSTNAME:}
       max-backward-millis: ${RAIN_UID_SNOWFLAKE_MAX_BACKWARD_MILLIS:1000}
 

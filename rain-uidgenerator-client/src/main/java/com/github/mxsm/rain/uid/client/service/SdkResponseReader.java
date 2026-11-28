@@ -77,6 +77,9 @@ final class SdkResponseReader {
     }
 
     static UidGenerateException requestFailure(ClientHttpRequestException ex) {
+        if (ex.isOutcomeUnknown()) {
+            return new UidGenerateException(ErrorCode.OUTCOME_UNKNOWN, ex.getMessage(), ex);
+        }
         if (ex.getHttpStatus() == 0) {
             return new UidGenerateException(ErrorCode.UPSTREAM_UNAVAILABLE, ex.getMessage(), ex);
         }

@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -20,6 +22,8 @@ public class Config {
     private List<URI> uidGeneratorServerUris = new ArrayList<>();
 
     private final AtomicInteger endpointCursor = new AtomicInteger();
+
+    private final Map<URI, Long> unhealthyUntil = new ConcurrentHashMap<>();
 
     private String token;
 
@@ -172,6 +176,18 @@ public class Config {
 
     public List<URI> getUidGeneratorServerUris() {
         return uidGeneratorServerUris;
+    }
+
+    boolean isEndpointHealthy(URI endpoint, long now) {
+        Long deadline = unhealthyUntil.get(endpoint);
+        return deadline == null || deadline - now <= 0;
+    }
+
+    void markEndpointUnhealthy(URI endpoint) {
+        Duration penalty = failurePenalty == null ? Duration.ofSeconds(1) : failurePenalty;
+        if (penalty.isPositive()) {
+            unhealthyUntil.put(endpoint, System.nanoTime() + penalty.toNanos());
+        }
     }
 
     int nextEndpointIndex(int endpointSize) {
