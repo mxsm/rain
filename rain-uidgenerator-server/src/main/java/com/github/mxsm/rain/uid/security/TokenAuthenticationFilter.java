@@ -8,7 +8,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.HashSet;
 import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -45,8 +44,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
         throws ServletException, IOException {
-        Set<String> allowedTokens = new HashSet<>(properties.getTokens());
-        Set<String> adminTokens = new HashSet<>(properties.getAdminTokens());
+        Set<String> allowedTokens = properties.generationTokenSet();
+        Set<String> adminTokens = properties.adminTokenSet();
         String token = resolveToken(request);
         boolean admin = StringUtils.hasText(token) && adminTokens.contains(token);
         if (!admin && (!StringUtils.hasText(token) || !allowedTokens.contains(token))) {
