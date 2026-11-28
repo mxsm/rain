@@ -39,6 +39,24 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
 
     private BitsAllocator bitsAllocator;
 
+    private SnowflakeTimeWindow timeWindow;
+
+    protected final String layoutKey() {
+        return (timeBitsSecond ? "seconds:" : "millis:") + epochTime + ":" + bitsAllocator.getTimestampBits()
+            + ":" + bitsAllocator.getMachineIdBits() + ":" + bitsAllocator.getSequenceBits();
+    }
+
+    protected final void initializeTimeWindow(long previousUpperBound, java.util.function.LongConsumer persist) {
+        timeWindow = new SnowflakeTimeWindow(previousUpperBound, bitsAllocator.getMaxTimestamp(),
+            timeBitsSecond ? 1L : 1000L, persist);
+    }
+
+    private void reserveTimestamp(long timestamp) {
+        if (timeWindow != null) {
+            timeWindow.check(timestamp);
+        }
+    }
+
     private Object lockStandard = new Object();
 
     private Object lockExt = new Object();
@@ -125,6 +143,7 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
                 }
             }
             long delta = checkedDelta(currentTimestamp);
+            reserveTimestamp(delta);
             seqNum = nextSequence;
             lastTimestamp = currentTimestamp;
             return bitsAllocator.allocate(delta, nextSequence);
@@ -255,6 +274,7 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
             }
             // Waiting can be cancelled. Commit the sequence only after the wait succeeds.
             long delta = checkedDelta(currentSecond);
+            reserveTimestamp(delta);
             seqNum = nextSequence;
             lastTimestamp = currentSecond;
             // Allocate bits for UID

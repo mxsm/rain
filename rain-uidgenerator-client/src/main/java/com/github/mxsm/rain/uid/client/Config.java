@@ -1,6 +1,7 @@
 package com.github.mxsm.rain.uid.client;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,6 +29,16 @@ public class Config {
     private String token;
 
     private Long machineId;
+
+    private Path snowflakeStateDirectory = Path.of(System.getProperty("user.home"), ".rain", "snowflake");
+
+    public Path getSnowflakeStateDirectory() {
+        return snowflakeStateDirectory;
+    }
+
+    public void setSnowflakeStateDirectory(Path directory) {
+        snowflakeStateDirectory = java.util.Objects.requireNonNull(directory, "directory");
+    }
 
     private boolean container;
 
@@ -88,6 +99,7 @@ public class Config {
         this.uidGeneratorServerUris = List.copyOf(source.uidGeneratorServerUris);
         this.token = source.token;
         this.machineId = source.machineId;
+        this.snowflakeStateDirectory = source.snowflakeStateDirectory;
         this.container = source.container;
         this.podName = source.podName;
         this.maxBackwardMillis = source.maxBackwardMillis;

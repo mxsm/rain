@@ -93,6 +93,12 @@ UidClient client = UidClient.builder()
 
 The worker ID must be within the configured `machineIdBits` range. Invalid or missing worker IDs fail fast.
 
+### Offline worker restart state
+
+A local Snowflake generator exclusively locks one durable state file for its machine ID. The default directory is `${user.home}/.rain/snowflake`. Use `UidClient.builder().setSnowflakeStateDirectory(path)` to select the persistent volume for the worker. Reattach the same volume when the worker moves, and use identical bit counts, precision, epoch and epoch timezone. Call `shutdown()` to release ownership. Remote-only clients do not open state files.
+
+The file stores a checksummed upper timestamp before IDs are returned. A replacement instance reports `CLOCK_MOVED_BACKWARDS` until its clock passes the previous upper bound (up to one second ahead under normal clocks). Missing state may only be bootstrapped for an unused worker or after independently verifying the historical upper bound; never restart a reused worker on an empty volume. Damaged or incompatible records reject startup. Use a storage system with exclusive file locking and durable synchronous writes. Keep offline IDs disjoint from the server-managed range.
+
 ## Error Handling
 
 When a Rain endpoint returns an error, the SDK throws `UidServerException`, a subtype of `UidGenerateException`. Use these accessors for diagnostics:

@@ -74,6 +74,10 @@ public class UidClientImpl implements UidClient {
 
     @Override
     public void shutdown() {
-        segmentService.shutdown();
+        try {
+            segmentService.shutdown();
+        } finally {
+            snowflakeService.shutdown();
+        }
     }
 }

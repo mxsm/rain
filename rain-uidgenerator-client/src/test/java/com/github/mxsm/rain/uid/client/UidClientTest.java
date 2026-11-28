@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
  */
 class UidClientTest {
 
+    @org.junit.jupiter.api.io.TempDir
+    java.nio.file.Path workerState;
+
     @Test
     void getSegmentUidReturnsConsecutiveLocalIds() {
         SegmentUidGeneratorClientImpl client = new LocalSegmentUidGeneratorClient(4, 20);
@@ -81,6 +84,7 @@ class UidClientTest {
     void localSnowflakeRequiresDeterministicMachineId() {
         assertThrows(UidUnavailableException.class, () -> UidClient.builder()
             .isSnowflakeUidFromRemote(false)
+            .setSnowflakeStateDirectory(workerState)
             .build());
     }
 
@@ -88,6 +92,7 @@ class UidClientTest {
     void localSnowflakeCanUseStatefulSetPodOrdinal() {
         UidClient client = UidClient.builder()
             .isSnowflakeUidFromRemote(false)
+            .setSnowflakeStateDirectory(workerState)
             .isSegmentUidFromRemote(false)
             .isContainer(true)
             .setPodName("rain-uidgenerator-3")
@@ -105,6 +110,7 @@ class UidClientTest {
         return UidClient.builder()
             .isSegmentUidFromRemote(false)
             .isSnowflakeUidFromRemote(false)
+            .setSnowflakeStateDirectory(workerState)
             .setMachineId(1)
             .build();
     }
