@@ -168,3 +168,15 @@ Testcontainers runs the MySQL 8.4 and PostgreSQL 18 integration suites when Dock
 | Push of a protected v* tag | Run | Eligible after both verification jobs pass |
 
 Configure a GitHub tag ruleset for `v*` that restricts creation, update and deletion to the release maintainers. Protect the `release` environment with reviewers and a deployment tag rule for `v*`. Store publishing credentials in that environment. Only the GitHub Packages job requests `packages: write`. The Central job uses separate publishing credentials.
+
+### Maven Central staging
+
+Generate a signed release candidate with the reactor wrapper. The release-central profile defaults to local bundling. Use a dedicated GnuPG home and test key for rehearsals.
+
+```sh
+sh mvnw --batch-mode -Prelease-central -DskipTests -Dcentral.skipUpload=true clean deploy
+```
+
+Inspect target/central-publishing/central-bundle.zip. Verify every component POM, each main JAR, sources and Javadoc JARs, their detached signatures and checksums. The root and distribution modules have POM packaging. With the trusted release public key in your keyring, run `python scripts/ci/verify-central-bundle.py target/central-publishing/central-bundle.zip <version>`. Local verification requires no Portal credentials.
+
+The protected tag workflow sets central.skipUpload=false. It uses the release environment's CENTRAL_USERNAME and CENTRAL_TOKEN (the generated Portal user-token pair) and GPG_PRIVATE_KEY (ASCII-armored private key) and GPG_PASSPHRASE. The build supplies the key directly to the Maven GPG plugin’s in-memory signer. Release maintainers rotate Portal user tokens and signing material in that environment. The Portal stage waits for VALIDATED with autoPublish disabled. A release maintainer makes the separate publication decision in Central Portal. [Portal Maven plugin](https://central.sonatype.org/publish/publish-portal-maven/)
