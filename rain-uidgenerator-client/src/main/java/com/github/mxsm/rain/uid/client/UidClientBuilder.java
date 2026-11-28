@@ -134,6 +134,11 @@ public final class UidClientBuilder {
         return this;
     }
 
+    public UidClientBuilder setSnowflakeStateDirectory(java.nio.file.Path directory) {
+        config.setSnowflakeStateDirectory(directory);
+        return this;
+    }
+
     public UidClientBuilder isSnowflakeUidFromRemote(boolean fromRemote) {
         this.config.setSnowflakeUidFromRemote(fromRemote);
         return this;

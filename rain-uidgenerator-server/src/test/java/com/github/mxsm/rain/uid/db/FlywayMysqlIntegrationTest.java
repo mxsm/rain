@@ -45,7 +45,7 @@ class FlywayMysqlIntegrationTest extends DatabaseIntegrationTest {
             try (var upgraded = startApplication(legacy, "--mxsm.uid.snowflake.node-key=legacy:2130706433:0")) {
                 Flyway flyway = upgraded.getBean(Flyway.class);
                 flyway.validate();
-                assertEquals(2, flyway.info().applied().length);
+                assertEquals(3, flyway.info().applied().length);
                 assertEquals(9601, upgraded.getBean(AllocationService.class)
                     .getSegments("legacy", 1).getFirst().getSegmentStartNum());
                 assertEquals(42, upgraded.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).getMachineId());

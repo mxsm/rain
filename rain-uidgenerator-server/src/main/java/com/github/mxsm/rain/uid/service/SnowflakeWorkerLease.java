@@ -51,6 +51,21 @@ public class SnowflakeWorkerLease {
         return worker;
     }
 
+    public long previousTimeWindow(String layout) {
+        assertOwned();
+        return registry.bindLayout(worker, owner, layout);
+    }
+
+    public void reserveThrough(long upper) {
+        assertOwned();
+        try {
+            registry.reserveThrough(worker, owner, upper);
+        } catch (org.springframework.dao.DataAccessException ex) {
+            throw new UidUnavailableException(ErrorCode.WORKER_ID_UNAVAILABLE, "Cannot persist Snowflake time window", ex);
+        }
+        assertOwned();
+    }
+
     private long deadlineFrom(long started) {
         return started + TimeUnit.MILLISECONDS.toNanos(duration * 3 / 4);
     }

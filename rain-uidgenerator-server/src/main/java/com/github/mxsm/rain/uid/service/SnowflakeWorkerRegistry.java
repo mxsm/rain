@@ -6,6 +6,7 @@ import java.util.List;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
@@ -87,6 +88,41 @@ public class SnowflakeWorkerRegistry {
             UPDATE rain_worker SET lease_until_ms = ? WHERE worker_id = ? AND owner_id = ? AND lease_until_ms > ?
             """, Math.addExact(current, durationMs), worker, owner, current) == 1;
     }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public long bindLayout(long worker, String owner, String layout) {
+        jdbc.queryForObject("SELECT id FROM rain_worker_registry_lock WHERE id = 1 FOR UPDATE", Integer.class);
+        String existing = jdbc.queryForObject("SELECT layout_key FROM rain_worker_registry_lock WHERE id = 1", String.class);
+        if (existing == null) {
+            jdbc.update("UPDATE rain_worker_registry_lock SET layout_key = ? WHERE id = 1", layout);
+        } else if (!existing.equals(layout)) {
+            throw unavailable("Snowflake layout differs from this database's existing issuing domain");
+        }
+        List<Long> bounds = jdbc.queryForList("""
+            SELECT reserved_through FROM rain_worker WHERE worker_id = ? AND owner_id = ? AND lease_until_ms > ?
+            """, Long.class, worker, owner, now());
+        if (bounds.isEmpty()) {
+            throw unavailable("Worker ownership expired during timestamp initialization");
+        }
+        return bounds.getFirst();
+    }
+
+    // Successful issuance must survive rollback of a transaction belonging to an embedding caller.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void reserveThrough(long worker, String owner, long upper) {
+        WorkerWindow known = jdbc.queryForObject("""
+            SELECT owner_id, lease_until_ms, reserved_through FROM rain_worker WHERE worker_id = ? FOR UPDATE
+            """, (rs, row) -> new WorkerWindow(rs.getString(1), rs.getLong(2), rs.getLong(3)), worker);
+        if (known == null || !owner.equals(known.owner()) || known.expiry() <= now() || upper < known.upper()) {
+            throw unavailable("Unable to extend the worker timestamp window");
+        }
+        // A commit can succeed even when its acknowledgement is lost. The same owner may retry that bound.
+        if (upper != known.upper()) {
+            jdbc.update("UPDATE rain_worker SET reserved_through = ? WHERE worker_id = ?", upper, worker);
+        }
+    }
+
+    private record WorkerWindow(String owner, long expiry, long upper) { }
 
     public void release(long worker, String owner) {
         jdbc.update("UPDATE rain_worker SET owner_id = NULL, lease_until_ms = 0 WHERE worker_id = ? AND owner_id = ?", worker, owner);

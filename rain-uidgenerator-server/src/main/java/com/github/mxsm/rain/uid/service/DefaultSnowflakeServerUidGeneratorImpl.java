@@ -54,6 +54,7 @@ public class DefaultSnowflakeServerUidGeneratorImpl extends AbstractSnowflakeUid
             key = "node:" + key;
         }
         assignedWorker = lease.start(requested, key, config.getManagedMinId(), maximum, config.getLeaseMillis());
+        initializeTimeWindow(lease.previousTimeWindow(layoutKey()), lease::reserveThrough);
         getBitsAllocator().setMachineId(assignedWorker);
         uidMetrics.setWorkerId(assignedWorker);
     }

@@ -18,6 +18,12 @@ In non-container mode an optional `RAIN_UID_SNOWFLAKE_NODE_KEY` gives an instanc
 
 V2 reserves all legacy numeric assignments. Before upgrading a shared worker domain, drain earlier binaries that do not check claims. To adopt an existing physical worker mapping set the node key to `legacy:<host_name>:<port>` using the values in `mxsm_snowfalke_node`, or set the explicit historical machine ID. When transferring the service to another writer, stop all owners, preserve `rain_worker` and the legacy mappings, then start the new owners. The lease limits overlapping owners. For a restart on an old worker, establish that its clock has progressed beyond the last timestamp issued by the former process.
 
+### Timestamp windows across worker handoff
+
+V3 stores the domain layout and each worker's inclusive last reserved timestamp in ticks relative to the configured epoch. The first owner binds the precision, resolved epoch and field widths for the writer. Every new owner must advance beyond the previous window; while waiting it returns `CLOCK_MOVED_BACKWARDS`. Window extension is durable before the first ID in it is returned and failure to extend stops issuance beyond that window. Normal generation reserves up to one second at a time.
+
+During the first upgrade, drain all generators that do not persist windows. Their past upper bound cannot be reconstructed; either verify their last issuing time before reusing the worker or select an unused worker. Transfer the registry lock row, worker records and high-water marks together when moving writers. Preserve the domain's resolved epoch/timezone on every replica.
+
 ## Required Environment
 
 ```bash
