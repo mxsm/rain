@@ -1,0 +1,18 @@
+name: Kubernetes manifest
+on:
+  workflow_call:
+  pull_request:
+    branches: [develop]
+    paths: ['deploy/kubernetes/**', 'scripts/ci/validate-kubernetes.py', '.github/workflows/kubernetes.yml']
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          node_image: kindest/node:v1.37.0
+      - run: kubectl create namespace rain
+      - run: python3 scripts/ci/validate-kubernetes.py
