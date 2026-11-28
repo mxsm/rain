@@ -8,7 +8,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +26,10 @@ public class SegmentPanel {
 
     private volatile Segment currentSegment;
 
-    private Lock lock = new ReentrantLock();
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition stockChanged = lock.newCondition();
+    private boolean delivered;
+    private long completedDeliveries;
 
     private SegmentConsumerListener listener;
 
@@ -97,16 +100,34 @@ public class SegmentPanel {
                 throw unavailable();
             }
             try {
-                if (currentSegment != null && currentSegment.isOk()) {
-                    return;
+                long observedDelivery = completedDeliveries;
+                boolean checkedRefill = false;
+                while (true) {
+                    if (currentSegment != null && currentSegment.isOk()) {
+                        return;
+                    }
+                    Segment next = segmentQueue.poll();
+                    if (next != null) {
+                        currentSegment = next;
+                        ++counter;
+                        maybeRequestRefill();
+                        return;
+                    }
+                    if (!checkedRefill || completedDeliveries != observedDelivery) {
+                        observedDelivery = completedDeliveries;
+                        checkedRefill = true;
+                        maybeRequestRefill();
+                        // A synchronous listener may have delivered before returning.
+                        if (!segmentQueue.isEmpty() || completedDeliveries != observedDelivery) {
+                            continue;
+                        }
+                    }
+                    remaining = deadline - nanoTime.getAsLong();
+                    if (remaining <= 0) {
+                        throw unavailable();
+                    }
+                    stockChanged.awaitNanos(remaining);
                 }
-                maybeRequestRefill();
-                currentSegment = segmentQueue.poll(Math.max(0, deadline - nanoTime.getAsLong()), TimeUnit.NANOSECONDS);
-                if (currentSegment == null) {
-                    throw unavailable();
-                }
-                ++counter;
-                maybeRequestRefill();
             } finally {
                 lock.unlock();
             }
@@ -134,16 +155,28 @@ public class SegmentPanel {
         }
         if (refillInProgress.compareAndSet(false, true)) {
             int segmentNum = capacity - remaining;
-            listener.listener(this, segmentNum);
+            try {
+                listener.listener(this, segmentNum);
+            } catch (RuntimeException ex) {
+                refillFinished();
+                throw ex;
+            }
         }
     }
 
     public boolean addSegment(Segment segment) {
-        boolean added = this.segmentQueue.offer(segment);
-        if (!added) {
-            LOGGER.warn("Segment queue is full, discard allocated segment. bizCode={}", bizCode);
+        lock.lock();
+        try {
+            if (segmentQueue.offer(segment)) {
+                delivered = true;
+                stockChanged.signalAll();
+                return true;
+            }
+        } finally {
+            lock.unlock();
         }
-        return added;
+        LOGGER.warn("Segment queue is full, discard allocated segment. bizCode={}", bizCode);
+        return false;
     }
 
     public int addSegment(List<Segment> segments) {
@@ -168,7 +201,17 @@ public class SegmentPanel {
     }
 
     public void refillFinished() {
-        this.refillInProgress.set(false);
+        lock.lock();
+        try {
+            if (delivered) {
+                ++completedDeliveries;
+                delivered = false;
+            }
+            refillInProgress.set(false);
+            stockChanged.signalAll();
+        } finally {
+            lock.unlock();
+        }
     }
 
     public int availableSegments() {
