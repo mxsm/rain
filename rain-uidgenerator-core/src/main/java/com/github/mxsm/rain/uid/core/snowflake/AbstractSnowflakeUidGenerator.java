@@ -87,17 +87,10 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
      */
     @Override
     public SnowflakeUidParsedResult parseUID(long uid) {
-        long totalBits = BitsAllocator.TOTAL_BITS;
-        long signBits = bitsAllocator.getSignBits();
-        long timestampBits = bitsAllocator.getTimestampBits();
-        long workerIdBits = bitsAllocator.getMachineIdBits();
-        long sequenceBits = bitsAllocator.getSequenceBits();
-
-        // parse UID
-        long sequence = (uid << (totalBits - sequenceBits)) >>> (totalBits - sequenceBits);
-        long machineId = (uid << (timestampBits + signBits)) >>> (totalBits - workerIdBits);
-        long deltaTime = uid >>> (workerIdBits + sequenceBits);
-
+        int sequenceBits = bitsAllocator.getSequenceBits();
+        long sequence = uid & bitsAllocator.getMaxSequence();
+        long machineId = (uid >>> sequenceBits) & bitsAllocator.getMaxMachineId();
+        long deltaTime = uid >>> (bitsAllocator.getMachineIdBits() + sequenceBits);
         Date thatTime = new Date(
             timeBitsSecond ? TimeUnit.SECONDS.toMillis(epochTime + deltaTime) : epochTime + deltaTime);
         String thatTimeStr = DateUtils.formatByDateTimePattern(thatTime);
