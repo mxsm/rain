@@ -161,7 +161,8 @@ java -version
 ./mvnw -q -Dflatten.skip=true clean verify
 ./mvnw -q -Dflatten.skip=true -DskipTests -Prelease-rain-server install
 docker build -t rain-uidgenerator:ci .
-kubectl apply --dry-run=client --validate=false -f deploy/kubernetes/rain.yaml
+# Use a disposable test cluster with a rain namespace, as in the Kubernetes CI job.
+python3 scripts/ci/validate-kubernetes.py
 ```
 
 Testcontainers runs the MySQL 8.4 and PostgreSQL 18 integration suites when Docker is available.
