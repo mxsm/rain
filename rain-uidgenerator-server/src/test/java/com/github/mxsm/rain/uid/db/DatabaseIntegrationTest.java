@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.mxsm.rain.uid.UidGeneratorBootstrap;
 import com.github.mxsm.rain.uid.client.UidClient;
 import com.github.mxsm.rain.uid.common.DeployEnvType;
+import com.github.mxsm.rain.uid.config.UidSecurityProperties;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
 import com.github.mxsm.rain.uid.core.segment.Segment;
@@ -35,6 +36,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 
@@ -145,6 +147,37 @@ abstract class DatabaseIntegrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM mxsm_snowfalke_node WHERE host_name = 123 AND port = 9001",
             Integer.class));
         assertNotEquals(ids.getFirst(), registerNode(nodes, 9002));
+    }
+
+    @Test
+    void enforcesRegistrationRolesBeforeUpdatingTheDatabase() {
+        RestClient http = RestClient.create("http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port"));
+        Map<String, Object> registration = Map.of("bizCode", "roles", "step", 10);
+        UidSecurityProperties security = application.getBean(UidSecurityProperties.class);
+        boolean previouslyEnabled = security.isEnabled();
+        List<String> previousTokens = security.getTokens();
+        List<String> previousAdmins = security.getAdminTokens();
+        try {
+            security.setTokens(List.of("generate"));
+            security.setAdminTokens(List.of("admin"));
+            security.setEnabled(true);
+            assertThrows(HttpClientErrorException.Unauthorized.class, () -> http.post().uri("/api/v1/segment/rg")
+                .body(registration).retrieve().toBodilessEntity());
+            assertThrows(HttpClientErrorException.Unauthorized.class, () -> http.post().uri("/api/v1/segment/rg")
+                .header("X-API-Key", "generate").body(registration).retrieve().toBodilessEntity());
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM mxsm_allocation WHERE biz_code = 'roles'", Integer.class));
+            assertEquals("UP", http.get().uri("/actuator/health/readiness").retrieve().body(Map.class).get("status"));
+            assertEquals(true, http.post().uri("/api/v1/segment/rg").header("Authorization", "Bearer admin")
+                .body(registration).retrieve().body(Map.class).get("data"));
+            assertEquals(1, http.post().uri("/api/v1/segment/uid/roles").header("X-API-Key", "generate")
+                .retrieve().body(Map.class).get("data"));
+            assertEquals("SUCCESS", http.get().uri("/api/v1/segment/list/roles?segmentNum=1")
+                .header("X-API-Key", "generate").retrieve().body(Map.class).get("code"));
+        } finally {
+            security.setEnabled(previouslyEnabled);
+            security.setTokens(previousTokens);
+            security.setAdminTokens(previousAdmins);
+        }
     }
 
     @Test
