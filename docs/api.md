@@ -98,6 +98,8 @@ GET /api/v1/snowflake/uid
 
 The GET endpoint is deprecated.
 
+Server and local SDK generation require the clock to fall within the configured timestamp field. Both endpoints of the range are valid. An out-of-range clock rejects local generator startup or returns `UID_UNAVAILABLE` (HTTP 503 on the server) if the field expires while running.
+
 ### Parse Snowflake UID
 
 ```http

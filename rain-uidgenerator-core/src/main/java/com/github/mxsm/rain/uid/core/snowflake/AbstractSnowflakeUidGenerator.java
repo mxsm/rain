@@ -104,7 +104,7 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
     private long nextIdStandard() {
 
         synchronized (lockStandard) {
-            long currentTimestamp = System.currentTimeMillis();
+            long currentTimestamp = currentTimeMillis();
             //time the callback
             if (currentTimestamp < lastTimestamp) {
                 long offset = lastTimestamp - currentTimestamp;
@@ -117,17 +117,17 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
                         "Time rollback exceeds " + maxBackwardMillis + "ms");
                 }
             }
+            long nextSequence = 0;
             if (currentTimestamp == lastTimestamp) {
-                seqNum = (seqNum + 1) & bitsAllocator.getMaxSequence();
-                if (seqNum == 0) {
+                nextSequence = (seqNum + 1) & bitsAllocator.getMaxSequence();
+                if (nextSequence == 0) {
                     currentTimestamp = tillNextMillis(lastTimestamp);
                 }
-            } else {
-                //reset seqNum
-                seqNum = 0;
             }
+            long delta = checkedDelta(currentTimestamp);
+            seqNum = nextSequence;
             lastTimestamp = currentTimestamp;
-            return bitsAllocator.allocate(currentTimestamp - epochTime, seqNum);
+            return bitsAllocator.allocate(delta, nextSequence);
         }
     }
 
@@ -201,16 +201,16 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
 
     private long tillNextMillis(long lastCurrent) {
         long currentTimestamp;
-        currentTimestamp = System.currentTimeMillis();
+        currentTimestamp = currentTimeMillis();
         while (currentTimestamp <= lastCurrent) {
-            currentTimestamp = System.currentTimeMillis();
+            currentTimestamp = currentTimeMillis();
         }
         return currentTimestamp;
     }
 
     private long waitUntilMillis(long targetTimestamp, long maxWaitMillis) {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(1, maxWaitMillis));
-        long currentTimestamp = System.currentTimeMillis();
+        long currentTimestamp = currentTimeMillis();
         while (currentTimestamp <= targetTimestamp) {
             if (System.nanoTime() > deadline) {
                 onClockMovedBackwards(targetTimestamp - currentTimestamp);
@@ -224,7 +224,7 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
                 throw new UidUnavailableException(ErrorCode.CLOCK_MOVED_BACKWARDS,
                     "Interrupted while waiting for clock recovery", ex);
             }
-            currentTimestamp = System.currentTimeMillis();
+            currentTimestamp = currentTimeMillis();
         }
         return currentTimestamp;
     }
@@ -254,10 +254,11 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
                 }
             }
             // Waiting can be cancelled. Commit the sequence only after the wait succeeds.
+            long delta = checkedDelta(currentSecond);
             seqNum = nextSequence;
             lastTimestamp = currentSecond;
             // Allocate bits for UID
-            return bitsAllocator.allocate(currentSecond - epochTime, seqNum);
+            return bitsAllocator.allocate(delta, nextSequence);
         }
     }
 
@@ -376,11 +377,31 @@ public abstract class AbstractSnowflakeUidGenerator implements SnowflakeUidGener
      */
     private long getCurrentSecond() {
         long currentSecond = TimeUnit.MILLISECONDS.toSeconds(currentTimeMillis());
-        if (currentSecond - epochTime > bitsAllocator.getMaxTimestamp()) {
-            throw new UidGenerateException(
-                "Timestamp bits is exhausted. Refusing UID generate. Now: " + currentSecond + ", epoch: " + epoch);
-        }
+        checkedDelta(currentSecond);
         return currentSecond;
+    }
+
+    protected final void validateClockAtStartup() {
+        long now = currentTimeMillis();
+        checkedDelta(timeBitsSecond ? TimeUnit.MILLISECONDS.toSeconds(now) : now);
+    }
+
+    private long checkedDelta(long timestamp) {
+        long delta;
+        try {
+            delta = Math.subtractExact(timestamp, epochTime);
+        } catch (ArithmeticException ex) {
+            throw rangeError();
+        }
+        if (delta < 0 || delta > bitsAllocator.getMaxTimestamp()) {
+            throw rangeError();
+        }
+        return delta;
+    }
+
+    private UidUnavailableException rangeError() {
+        return new UidUnavailableException(ErrorCode.UID_UNAVAILABLE,
+            "Clock outside the configured Snowflake timestamp range for epoch " + epoch);
     }
 
     protected long currentTimeMillis() {
