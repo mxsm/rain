@@ -42,10 +42,10 @@ class FlywayMysqlIntegrationTest extends DatabaseIntegrationTest {
                 statement.executeUpdate("INSERT INTO mxsm_allocation (biz_code, max_id, step) VALUES ('legacy', 9601, 100)");
                 statement.executeUpdate("INSERT INTO mxsm_snowfalke_node (id, host_name, port) VALUES (42, 2130706433, 0)");
             }
-            try (var upgraded = startApplication(legacy)) {
+            try (var upgraded = startApplication(legacy, "--mxsm.uid.snowflake.node-key=legacy:2130706433:0")) {
                 Flyway flyway = upgraded.getBean(Flyway.class);
                 flyway.validate();
-                assertEquals(1, flyway.info().applied().length);
+                assertEquals(2, flyway.info().applied().length);
                 assertEquals(9601, upgraded.getBean(AllocationService.class)
                     .getSegments("legacy", 1).getFirst().getSegmentStartNum());
                 assertEquals(42, upgraded.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).getMachineId());

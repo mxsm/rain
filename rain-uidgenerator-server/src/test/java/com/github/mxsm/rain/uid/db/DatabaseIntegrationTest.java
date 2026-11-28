@@ -16,6 +16,7 @@ import com.github.mxsm.rain.uid.dao.SnowflakeNodeDao;
 import com.github.mxsm.rain.uid.entity.SnowflakeNodeEntity;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import com.github.mxsm.rain.uid.service.DefaultSnowflakeServerUidGeneratorImpl;
+import com.github.mxsm.rain.uid.service.SnowflakeWorkerRegistry;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -47,11 +48,18 @@ abstract class DatabaseIntegrationTest {
 
     abstract JdbcDatabaseContainer<?> database();
 
-    static ConfigurableApplicationContext startApplication(JdbcDatabaseContainer<?> database) {
-        return new SpringApplicationBuilder(UidGeneratorBootstrap.class).run(
-            "--spring.profiles.active=local", "--server.address=127.0.0.1", "--server.port=0",
+    static ConfigurableApplicationContext startApplication(JdbcDatabaseContainer<?> database, String... overrides) {
+        return startAtAddress(database, "127.0.0.1", overrides);
+    }
+
+    static ConfigurableApplicationContext startAtAddress(JdbcDatabaseContainer<?> database, String address, String... overrides) {
+        String[] defaults = {
+            "--spring.profiles.active=local", "--server.address=" + address, "--server.port=0",
             "--RAIN_DATASOURCE_URL=" + database.getJdbcUrl(), "--RAIN_DATASOURCE_USERNAME=" + database.getUsername(),
-            "--RAIN_DATASOURCE_PASSWORD=" + database.getPassword());
+            "--RAIN_DATASOURCE_PASSWORD=" + database.getPassword()};
+        return new SpringApplicationBuilder(UidGeneratorBootstrap.class).run(
+            java.util.stream.Stream.concat(java.util.Arrays.stream(defaults), java.util.Arrays.stream(overrides))
+                .toArray(String[]::new));
     }
 
     @BeforeAll
@@ -133,6 +141,42 @@ abstract class DatabaseIntegrationTest {
             transaction.setRollbackOnly();
         });
         assertEquals(1, cursor("rollback"));
+    }
+
+    @Test
+    void servicesWithIdenticalListenersAcquireDistinctWorkersAndRejectLiveConflicts() {
+        var first = application.getBean(DefaultSnowflakeServerUidGeneratorImpl.class);
+        try (var other = startApplication(database(), "--mxsm.uid.snowflake.node-key=other-instance")) {
+            var second = other.getBean(DefaultSnowflakeServerUidGeneratorImpl.class);
+            assertNotEquals(first.getMachineId(), second.getMachineId());
+            assertNotEquals(first.getUID(), second.getUID());
+            assertThrows(org.springframework.beans.factory.BeanCreationException.class,
+                () -> startApplication(database(), "--mxsm.uid.snowflake.machine-id=" + first.getMachineId()));
+        }
+    }
+
+    @Test
+    void reusesLogicalIdentityAcrossIpv6AndIpv4Bindings() {
+        long worker;
+        try (var ipv6 = startAtAddress(database(), "::1", "--mxsm.uid.snowflake.node-key=dual-stack")) {
+            worker = ipv6.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).getMachineId();
+        }
+        try (var ipv4 = startApplication(database(), "--mxsm.uid.snowflake.node-key=dual-stack")) {
+            assertEquals(worker, ipv4.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).getMachineId());
+        }
+    }
+
+    @Test
+    void expiredOwnershipCannotRenewOrReleaseItsSuccessor() {
+        var registry = application.getBean(SnowflakeWorkerRegistry.class);
+        long id = registry.claim(223L, null, 0, 1023, "previous", 15000);
+        assertThrows(UidGenerateException.class, () -> registry.claim(id, null, 0, 1023, "next", 15000));
+        jdbc.update("UPDATE rain_worker SET lease_until_ms = 0 WHERE worker_id = ?", id);
+        assertEquals(id, registry.claim(id, null, 0, 1023, "next", 15000));
+        assertEquals(false, registry.renew(id, "previous", 15000));
+        registry.release(id, "previous");
+        assertTrue(registry.renew(id, "next", 15000));
+        registry.release(id, "next");
     }
 
     @Test
