@@ -2,6 +2,7 @@ package com.github.mxsm.rain.uid.client.service;
 
 import com.github.mxsm.rain.uid.client.Config;
 import com.github.mxsm.rain.uid.client.Http2Requester;
+import com.github.mxsm.rain.uid.client.exception.ClientHttpRequestException;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.SnowflakeUidGenerator;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
@@ -60,6 +61,8 @@ public class SnowflakeUidGeneratorClientImpl extends AbstractSnowflakeUidGenerat
         try {
             String content = Http2Requester.executePOST(config, SNOWFLAKE_UDI_PATH);
             return SdkResponseReader.readId(content);
+        } catch (ClientHttpRequestException ex) {
+            throw SdkResponseReader.requestFailure(ex);
         } catch (Exception e) {
             if (e instanceof UidGenerateException uidGenerateException) {
                 throw uidGenerateException;

@@ -7,6 +7,23 @@ package com.github.mxsm.rain.uid.client.exception;
  */
 public class ClientHttpRequestException extends RuntimeException{
 
+    private int httpStatus;
+    private String responseBody;
+
+    public ClientHttpRequestException(int httpStatus, String responseBody) {
+        super("Rain server returned HTTP " + httpStatus);
+        this.httpStatus = httpStatus;
+        this.responseBody = responseBody;
+    }
+
+    public int getHttpStatus() {
+        return httpStatus;
+    }
+
+    public String getResponseBody() {
+        return responseBody;
+    }
+
     /**
      * Constructs a new runtime exception with {@code null} as its detail message.  The cause is not initialized, and may
      * subsequently be initialized by a call to {@link #initCause}.
