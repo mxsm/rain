@@ -3,6 +3,7 @@ package com.github.mxsm.rain.uid.core.segment;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.exception.UidUnavailableException;
 import java.util.List;
+import java.util.function.LongSupplier;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +38,9 @@ public class SegmentPanel {
 
     private int capacity;
 
-    private long waitTimeoutMillis;
+    private final long waitTimeoutNanos;
+
+    private final LongSupplier nanoTime;
 
     private final AtomicBoolean refillInProgress = new AtomicBoolean(false);
 
@@ -49,6 +52,12 @@ public class SegmentPanel {
     public SegmentPanel(String bizCode, int capacity, int threshold, List<Segment> segments,
         SegmentConsumerListener listener, long waitTimeoutMillis) {
 
+        this(bizCode, capacity, threshold, segments, listener, waitTimeoutMillis, System::nanoTime);
+    }
+
+    SegmentPanel(String bizCode, int capacity, int threshold, List<Segment> segments,
+        SegmentConsumerListener listener, long waitTimeoutMillis, LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
         this.bizCode = bizCode;
         this.capacity = capacity <= 0 ? 16 : capacity;
         this.segmentQueue = new ArrayBlockingQueue<>(this.capacity);
@@ -57,11 +66,13 @@ public class SegmentPanel {
         }
         this.listener = listener;
         this.threshold = Math.max(0, Math.min(100, threshold));
-        this.waitTimeoutMillis = waitTimeoutMillis <= 0 ? 3000L : waitTimeoutMillis;
+        this.waitTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(waitTimeoutMillis <= 0 ? 3000L : waitTimeoutMillis);
         this.currentSegment = this.segmentQueue.poll();
     }
 
     public long getUid() {
+        long deadline = 0;
+        boolean waiting = false;
         while (true) {
             Segment segment = this.currentSegment;
             if (segment != null) {
@@ -71,31 +82,43 @@ public class SegmentPanel {
                     return uid;
                 }
             }
-            switchSegment();
+            if (!waiting) {
+                deadline = nanoTime.getAsLong() + waitTimeoutNanos;
+                waiting = true;
+            }
+            switchSegment(deadline);
         }
     }
 
-    private void switchSegment() {
-        lock.lock();
+    private void switchSegment(long deadline) {
         try {
-            if (this.currentSegment != null && this.currentSegment.isOk()) {
-                return;
+            long remaining = deadline - nanoTime.getAsLong();
+            if (remaining <= 0 || !lock.tryLock(remaining, TimeUnit.NANOSECONDS)) {
+                throw unavailable();
             }
-            maybeRequestRefill();
-            this.currentSegment = segmentQueue.poll(waitTimeoutMillis, TimeUnit.MILLISECONDS);
-            if (this.currentSegment == null) {
-                throw new UidUnavailableException(ErrorCode.UID_UNAVAILABLE,
-                    "No segment is available for bizCode " + bizCode);
+            try {
+                if (currentSegment != null && currentSegment.isOk()) {
+                    return;
+                }
+                maybeRequestRefill();
+                currentSegment = segmentQueue.poll(Math.max(0, deadline - nanoTime.getAsLong()), TimeUnit.NANOSECONDS);
+                if (currentSegment == null) {
+                    throw unavailable();
+                }
+                ++counter;
+                maybeRequestRefill();
+            } finally {
+                lock.unlock();
             }
-            ++counter;
-            maybeRequestRefill();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new UidUnavailableException(ErrorCode.UID_UNAVAILABLE,
                 "Interrupted while waiting for segment for bizCode " + bizCode, ex);
-        } finally {
-            lock.unlock();
         }
+    }
+
+    private UidUnavailableException unavailable() {
+        return new UidUnavailableException(ErrorCode.UID_UNAVAILABLE, "No segment is available for bizCode " + bizCode);
     }
 
     private void maybeRequestRefill() {

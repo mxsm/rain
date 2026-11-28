@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.mxsm.rain.uid.core.exception.UidUnavailableException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -63,6 +66,74 @@ class SegmentPanelTest {
         SegmentPanel panel = new SegmentPanel("biz", 1, 50, List.of(), null, 10);
 
         assertThrows(UidUnavailableException.class, panel::getUid);
+    }
+
+    @Test
+    void concurrentWaitersShareOneTimeoutBudgetPerCall() throws Exception {
+        SegmentPanel panel = new SegmentPanel("empty", 2, 50, List.of(), null, 100);
+        int callers = 4;
+        CountDownLatch ready = new CountDownLatch(callers);
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService executor = Executors.newFixedThreadPool(callers)) {
+            List<Future<Long>> elapsed = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                elapsed.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    long begin = System.nanoTime();
+                    assertThrows(UidUnavailableException.class, panel::getUid);
+                    return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            for (Future<Long> result : elapsed) {
+                long millis = result.get(5, TimeUnit.SECONDS);
+                System.out.println("Segment empty-panel wait: " + millis + " ms");
+                // Allow up to 90 ms for scheduling on shared CI hosts.
+                assertTrue(millis < 190, "one caller waited " + millis + " ms");
+            }
+        }
+    }
+
+    @Test
+    void elapsedLockAndRefillTimeIsChargedToQueueBudget() {
+        AtomicLong clock = new AtomicLong();
+        SegmentPanel panel = new SegmentPanel("empty", 1, 50, List.of(),
+            (ignored, count) -> clock.addAndGet(TimeUnit.SECONDS.toNanos(20)), 10_000, clock::get);
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(1),
+            () -> assertThrows(UidUnavailableException.class, panel::getUid));
+    }
+
+    @Test
+    void interruptsLockWaitAndPreservesInterruptStatus() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        SegmentPanel panel = new SegmentPanel("waiting", 1, 50, List.of(), (owner, count) -> {
+            entered.countDown();
+            try {
+                release.await();
+                owner.addSegment(new Segment(7, 2));
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }, 5_000);
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            Future<Long> first = executor.submit(panel::getUid);
+            try {
+                assertTrue(entered.await(2, TimeUnit.SECONDS));
+                var interrupted = new java.util.concurrent.FutureTask<>(() -> {
+                    assertThrows(UidUnavailableException.class, panel::getUid);
+                    return Thread.currentThread().isInterrupted();
+                });
+                Thread waiter = Thread.ofPlatform().start(interrupted);
+                waiter.interrupt();
+                assertTrue(interrupted.get(2, TimeUnit.SECONDS));
+            } finally {
+                release.countDown();
+            }
+            assertEquals(7L, first.get(2, TimeUnit.SECONDS));
+        }
     }
 
     @Test

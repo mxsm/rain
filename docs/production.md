@@ -2,6 +2,8 @@
 
 Point all Rain replicas in a deployment at the same MySQL 8 or PostgreSQL 18 writer.
 
+A segment cache miss uses one monotonic wait budget across lock acquisition, segment switching, and waiting for replenishment. The default budget is 3000 ms. An interrupted wait preserves the thread interrupt flag and returns `UID_UNAVAILABLE`.
+
 ## Runtime Model
 
 - Segment mode advances one row per business code. MySQL locks the row and reads the new cursor with `LAST_INSERT_ID()` on the same connection. PostgreSQL returns the cursor and step from one `UPDATE ... RETURNING`.
