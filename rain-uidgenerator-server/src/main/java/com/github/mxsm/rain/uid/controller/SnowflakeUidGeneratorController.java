@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Snowflake UID API.
  */
 @RestController
-@RequestMapping("/api/v1/snowflake")
+@RequestMapping("/api")
 public class SnowflakeUidGeneratorController {
 
     private final SnowflakeUidGenerator snowflakeUidGenerator;
@@ -26,24 +26,43 @@ public class SnowflakeUidGeneratorController {
         this.uidMetrics = uidMetrics;
     }
 
-    @PostMapping("/uid")
+    @PostMapping("/v1/snowflake/uid")
     public Result<Long> createUid() {
+        return Result.buildSuccess(generateUid());
+    }
+
+    @PostMapping("/v2/snowflake/uid")
+    public Result<String> createExactUid() {
+        return Result.buildSuccess(Long.toString(generateUid()));
+    }
+
+    private long generateUid() {
         long uid = snowflakeUidGenerator.getUID();
         uidMetrics.recordSnowflakeGenerated();
-        return Result.buildSuccess(uid);
+        return uid;
     }
 
     /**
      * @deprecated UID generation has side effects. Use POST /api/v1/snowflake/uid.
      */
     @Deprecated(since = "1.0.1", forRemoval = false)
-    @GetMapping("/uid")
+    @GetMapping("/v1/snowflake/uid")
     public Result<Long> getUid() {
         return createUid();
     }
 
-    @GetMapping("/parse/{uid}")
+    @GetMapping("/v1/snowflake/parse/{uid}")
     public Result<SnowflakeUidParsedResult> parseUid(@PathVariable("uid") Long uid) {
         return Result.buildSuccess(snowflakeUidGenerator.parseUID(uid));
+    }
+
+    @GetMapping("/v2/snowflake/parse/{uid}")
+    public Result<ExactParsedUid> parseExactUid(@PathVariable("uid") long uid) {
+        SnowflakeUidParsedResult parsed = snowflakeUidGenerator.parseUID(uid);
+        return Result.buildSuccess(new ExactParsedUid(Long.toString(parsed.getUid()), parsed.getTimestamp(),
+            parsed.getMachineId(), parsed.getSequence()));
+    }
+
+    public record ExactParsedUid(String uid, String timestamp, long machineId, long sequence) {
     }
 }

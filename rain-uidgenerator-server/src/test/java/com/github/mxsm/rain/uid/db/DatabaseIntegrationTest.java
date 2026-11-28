@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.mxsm.rain.uid.UidGeneratorBootstrap;
+import com.github.mxsm.rain.uid.client.UidClient;
 import com.github.mxsm.rain.uid.common.DeployEnvType;
 import com.github.mxsm.rain.uid.core.common.ErrorCode;
 import com.github.mxsm.rain.uid.core.exception.UidGenerateException;
@@ -15,6 +16,7 @@ import com.github.mxsm.rain.uid.dao.SnowflakeNodeDao;
 import com.github.mxsm.rain.uid.entity.SnowflakeNodeEntity;
 import com.github.mxsm.rain.uid.service.AllocationService;
 import com.github.mxsm.rain.uid.service.DefaultSnowflakeServerUidGeneratorImpl;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -63,6 +65,23 @@ abstract class DatabaseIntegrationTest {
     void stopServer() {
         if (application != null) {
             application.close();
+        }
+    }
+
+    @Test
+    void verifiesDatabaseVersion() throws SQLException {
+        try (var connection = database().createConnection("")) {
+            var metadata = connection.getMetaData();
+            String product = metadata.getDatabaseProductName();
+            System.out.printf("Rain integration database: %s %s%n", product, metadata.getDatabaseProductVersion());
+            switch (product) {
+                case "PostgreSQL" -> assertEquals(18, metadata.getDatabaseMajorVersion());
+                case "MySQL" -> {
+                    assertEquals(8, metadata.getDatabaseMajorVersion());
+                    assertEquals(4, metadata.getDatabaseMinorVersion());
+                }
+                default -> throw new AssertionError("Unexpected database: " + product);
+            }
         }
     }
 
@@ -141,6 +160,27 @@ abstract class DatabaseIntegrationTest {
         stopServer();
         startServer();
         assertEquals(worker, application.getBean(DefaultSnowflakeServerUidGeneratorImpl.class).getMachineId());
+    }
+
+    @Test
+    void servesRemoteAndCachedIdsThroughThePublicSdk() {
+        String url = "http://127.0.0.1:" + application.getEnvironment().getProperty("local.server.port");
+        RestClient http = RestClient.create(url);
+        for (String key : List.of("sdk-remote", "sdk-cache")) {
+            assertEquals(true, http.post().uri("/api/v1/segment/rg").body(Map.of("bizCode", key, "step", 10))
+                .retrieve().body(Map.class).get("data"));
+        }
+        UidClient client = UidClient.builder().setUidGeneratorServerUris(url).setSegmentNum(2).setThreshold(0).build();
+        try {
+            assertTrue(client.getSnowflakeUid() > 0);
+            assertEquals(1L, client.getSegmentUid("sdk-remote"));
+            assertEquals(1L, client.getSegmentUid("sdk-cache", false));
+            assertEquals(21L, cursor("sdk-cache"));
+            assertEquals(2L, client.getSegmentUid("sdk-cache", false));
+            assertEquals(21L, cursor("sdk-cache"));
+        } finally {
+            client.shutdown();
+        }
     }
 
     private long cursor(String bizCode) {

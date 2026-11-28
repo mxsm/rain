@@ -19,9 +19,10 @@ public class UidClientImpl implements UidClient {
 
     public UidClientImpl(Config config) {
 
-        this.segmentService = new SegmentUidGeneratorClientImpl(config);
-        this.snowflakeService = new SnowflakeUidGeneratorClientImpl(config);
-        this.segmentUidFromRemote = config.isSegmentUidFromRemote();
+        Config settings = new Config(config);
+        this.segmentService = new SegmentUidGeneratorClientImpl(settings);
+        this.snowflakeService = new SnowflakeUidGeneratorClientImpl(settings);
+        this.segmentUidFromRemote = settings.isSegmentUidFromRemote();
     }
 
 
