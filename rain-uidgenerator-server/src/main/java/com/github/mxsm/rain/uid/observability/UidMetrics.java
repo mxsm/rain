@@ -1,8 +1,11 @@
 package com.github.mxsm.rain.uid.observability;
 
+import com.github.mxsm.rain.uid.core.segment.SegmentCacheStats;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.lang.management.ManagementFactory;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Component;
@@ -10,6 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class UidMetrics {
 
+    private final UUID instanceId = UUID.randomUUID();
     private final Counter segmentGenerated;
     private final Counter snowflakeGenerated;
     private final Counter segmentAllocationFailure;
@@ -56,5 +60,26 @@ public class UidMetrics {
 
     public void setWorkerId(long workerId) {
         this.workerId.set(workerId);
+    }
+
+    public Snapshot snapshot(SegmentCacheStats cache) {
+        SegmentMetrics segment = new SegmentMetrics((long) segmentGenerated.count(),
+            (long) segmentAllocationFailure.count(), segmentAllocationTimer.count(),
+            segmentAllocationTimer.totalTime(TimeUnit.MILLISECONDS), (long) segmentDiscarded.count(), cache);
+        SnowflakeMetrics snowflake = new SnowflakeMetrics((long) snowflakeGenerated.count(),
+            (long) clockRollback.count(), workerId.get());
+        long uptimeSeconds = TimeUnit.MILLISECONDS.toSeconds(ManagementFactory.getRuntimeMXBean().getUptime());
+        return new Snapshot(System.currentTimeMillis(), instanceId, uptimeSeconds, segment, snowflake);
+    }
+
+    public record Snapshot(long timestamp, UUID instanceId, long uptimeSeconds, SegmentMetrics segment,
+                           SnowflakeMetrics snowflake) {
+    }
+
+    public record SegmentMetrics(long generated, long allocationFailures, long allocationCount,
+                                 double allocationTotalMillis, long discarded, SegmentCacheStats cache) {
+    }
+
+    public record SnowflakeMetrics(long generated, long clockRollbacks, long workerId) {
     }
 }

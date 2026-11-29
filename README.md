@@ -109,6 +109,8 @@ Kubernetes manifests are provided under [deploy/kubernetes/rain.yaml](deploy/kub
 
 ## Observability
 
+Open the [local generator monitor](http://localhost:8080/monitor/index.html) to watch segment and Snowflake throughput for the running server.
+
 - `/actuator/health/liveness`
 - `/actuator/health/readiness`
 - `/actuator/prometheus`

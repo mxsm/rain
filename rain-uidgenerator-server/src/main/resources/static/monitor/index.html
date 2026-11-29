@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>生成器监控 · Rain</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2386beff'/%3E%3Cpath d='m9 23 8-15m-2 24L27 9m-3 23 7-14' fill='none' stroke='%2311263e' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="monitor.css">
+    <script src="chart.js" defer></script>
+    <script src="monitor.js" defer></script>
+</head>
+<body>
+<svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 40 40"><path d="m9 23 8-15m-2 24L27 9m-3 23 7-14" stroke-width="4.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.8 8.8 0 1 0 10.9 10.9Z"/></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h10m6 0h2"/><circle cx="10" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 7v5l3.6 2.2"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h5l3.3-8 3.5 14 3-7H22"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="7.5"/><path d="M9 2h6m-3 1v3m5.8 1.5 1.7-1.7M12 14l3-3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.3 4-8 14.2A1.8 1.8 0 0 0 4 21h16a1.8 1.8 0 0 0 1.6-2.8L13.7 4a1.95 1.95 0 0 0-3.4 0Z"/><path d="M12 9v4.5m0 3v.2"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="m10 3-3 18m10-18-3 18M4 9h17M3 15h17"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.8 3.6 12 5.7l2.2-2.1M9.8 20.4l2.2-2.1 2.2 2.1M3.5 9.6l2.9-.8-.7-2.9m12.6 12.2-.7-2.9 2.9-.8M5.7 18.1l.7-2.9-2.9-.8m17-4.8-2.9-.8.7-2.9"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.5 10a8.5 8.5 0 1 0-.7 6M20.5 4.5V10H15"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.6"/><rect x="3" y="13" width="18" height="7" rx="1.6"/><path d="M6.5 7.5H7m-.5 9H7m6-9h4m-4 9h4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<a class="skip-link" href="#title">跳到主要内容</a>
+<header class="topbar">
+    <div class="shell bar-inner">
+        <a class="brand" href="#overview" aria-label="Rain 监控总览"><span class="brand-mark"><svg><use href="#i-brand"/></svg></span>Rain</a>
+        <span class="brand-divider"></span>
+        <nav aria-label="页面导航">
+            <a href="#overview" aria-current="page"><svg><use href="#i-overview"/></svg>监控总览</a>
+            <a href="#generators"><svg><use href="#i-layers"/></svg>生成器详情</a>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换到浅色模式" title="切换到浅色模式"><svg aria-hidden="true"><use href="#i-sun"/></svg><span>浅色模式</span></button>
+        <button class="settings" id="open-settings"><svg><use href="#i-sliders"/></svg><span>连接设置</span></button>
+    </div>
+</header>
+<main class="shell">
+    <section class="page-heading" aria-labelledby="title">
+        <div>
+            <div class="title-line"><h1 id="title" tabindex="-1">生成器监控</h1><span class="status" id="status" role="status"><i></i><span>连接中</span></span></div>
+            <p class="instance-meta"><svg><use href="#i-server"/></svg><span>当前实例</span><code id="instance">—</code><span class="mid-dot">·</span><span>已运行</span><span id="uptime">—</span></p>
+        </div>
+        <div class="refresh-controls">
+            <label class="refresh-select"><svg><use href="#i-clock"/></svg><select id="interval" aria-label="自动刷新间隔"><option value="5">每 5 秒刷新</option><option value="10">每 10 秒刷新</option><option value="30">每 30 秒刷新</option><option value="0">暂停刷新</option></select><svg class="chevron"><use href="#i-chevron"/></svg></label>
+            <button class="refresh-button" id="refresh"><svg><use href="#i-refresh"/></svg>刷新</button>
+        </div>
+    </section>
+    <div id="notice" class="notice" role="status" hidden><svg><use href="#i-alert"/></svg><span id="notice-message"></span><button id="notice-settings" hidden>设置令牌</button></div>
+    <div id="overview-view">
+        <section class="kpi-grid" aria-label="实例关键指标">
+            <article class="kpi featured">
+                <div class="kpi-title"><span class="icon-tile"><svg><use href="#i-hash"/></svg></span><h2>累计发号</h2></div>
+                <div class="metric-number"><strong id="total">—</strong><small>个</small></div>
+                <p>本实例启动以来</p>
+            </article>
+            <article class="kpi">
+                <div class="kpi-title"><span class="icon-tile segment-tint"><svg><use href="#i-pulse"/></svg></span><h2>当前发号速率</h2></div>
+                <div class="metric-number"><strong id="rate">—</strong><small>ID/s</small></div>
+                <p>最近两次采样的平均值</p>
+            </article>
+            <article class="kpi">
+                <div class="kpi-title"><span class="icon-tile segment-tint"><svg><use href="#i-timer"/></svg></span><h2>号段分配耗时</h2></div>
+                <div class="metric-number"><strong id="latency">—</strong><small>ms</small></div>
+                <p>本实例累计平均耗时</p>
+            </article>
+            <article class="kpi">
+                <div class="kpi-title"><span class="icon-tile alert-tint"><svg><use href="#i-alert"/></svg></span><h2>累计异常</h2></div>
+                <div class="metric-number"><strong id="errors">—</strong><small>次</small></div>
+                <p>分配失败与时钟回拨</p>
+            </article>
+        </section>
+        <div class="charts">
+            <section class="panel trend" aria-labelledby="trend-title">
+                <div class="panel-heading"><h2 id="trend-title">发号速率趋势</h2>
+                    <div class="ranges" role="group" aria-label="趋势时间范围">
+                        <button data-range="1" aria-pressed="true">1 分钟</button><button data-range="5" aria-pressed="false">5 分钟</button><button data-range="15" aria-pressed="false">15 分钟</button>
+                    </div>
+                </div>
+                <div class="trend-meta"><div class="legend"><span><i class="line segment-line"></i>号段</span><span><i class="line snowflake-line"></i>Snowflake</span></div><span class="axis-unit">ID/s</span></div>
+                <div id="trend-chart" tabindex="0" role="group" aria-label="速率趋势图，使用左右方向键查看采样读数">
+                    <canvas id="trend-canvas" role="img" aria-label="号段和 Snowflake 发号速率趋势"></canvas><div id="trend-empty">等待采样数据</div><div id="trend-tooltip" aria-live="polite" hidden></div>
+                </div>
+            </section>
+            <section class="panel mix" aria-labelledby="mix-title">
+                <div class="panel-heading"><h2 id="mix-title">发号构成</h2><span class="panel-note">累计占比</span></div>
+                <div class="donut" role="img" aria-label="等待发号统计" id="donut">
+                    <svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)" fill="none" stroke-width="10"><circle class="ring-track" cx="60" cy="60" r="51"/><circle id="ring-segment" cx="60" cy="60" r="51" pathLength="100"/><circle id="ring-snowflake" cx="60" cy="60" r="51" pathLength="100"/></g></svg>
+                    <div class="donut-label"><span>号段占比</span><strong id="mix-percent">—</strong></div>
+                </div>
+                <div class="mix-row"><span><i class="dot segment-dot"></i>号段</span><b id="mix-segment">—</b><code id="share-segment">—</code></div>
+                <div class="mix-row"><span><i class="dot snowflake-dot"></i>Snowflake</span><b id="mix-snowflake">—</b><code id="share-snowflake">—</code></div>
+            </section>
+        </div>
+    </div>
+    <div id="generators-view" hidden>
+        <div class="detail-grid">
+            <article class="panel generator" aria-labelledby="segment-title">
+                <div class="generator-title"><span class="algorithm-icon segment-tint"><svg><use href="#i-layers"/></svg></span><div><h2 id="segment-title">号段生成器</h2><span>Segment</span></div></div>
+                <dl>
+                    <div><dt>累计发号</dt><dd><span id="segment-count">—</span> <small>个</small></dd></div>
+                    <div><dt>当前发号速率</dt><dd><span id="segment-rate">—</span> <small>ID/s</small></dd></div>
+                    <div><dt>成功分配</dt><dd><span id="allocations">—</span> <small>次</small></dd></div>
+                </dl>
+            </article>
+            <article class="panel generator" aria-labelledby="snowflake-title">
+                <div class="generator-title"><span class="algorithm-icon snowflake-tint"><svg><use href="#i-snow"/></svg></span><div><h2 id="snowflake-title">雪花生成器</h2><span>Snowflake</span></div></div>
+                <dl>
+                    <div><dt>累计发号</dt><dd><span id="snow-count">—</span> <small>个</small></dd></div>
+                    <div><dt>当前发号速率</dt><dd><span id="snowflake-rate">—</span> <small>ID/s</small></dd></div>
+                    <div><dt>工作节点 ID</dt><dd id="worker">—</dd></div>
+                </dl>
+            </article>
+        </div>
+        <div class="detail-grid detail-diagnostics">
+            <section class="panel diagnostic" aria-labelledby="cache-title">
+                <div class="panel-heading"><h2 id="cache-title">号段缓存</h2></div>
+                <dl class="diagnostic-list">
+                    <div><dt>面板占用 / 容量</dt><dd><span id="cache">—</span> <small>个</small></dd></div>
+                    <div><dt>别名占用 / 容量</dt><dd><span id="cache-aliases">—</span> <small>个</small></dd></div>
+                    <div><dt>累计面板淘汰</dt><dd><span id="panel-evictions">—</span> <small>次</small></dd></div>
+                    <div><dt>累计别名淘汰</dt><dd><span id="alias-evictions">—</span> <small>次</small></dd></div>
+                    <div><dt>已淘汰面板丢弃的号段</dt><dd><span id="cache-discards">—</span> <small>段</small></dd></div>
+                </dl>
+            </section>
+            <section class="panel diagnostic" aria-labelledby="events-title">
+                <div class="panel-heading"><h2 id="events-title">分配与时钟</h2></div>
+                <dl class="diagnostic-list">
+                    <div><dt>成功分配的平均耗时</dt><dd><span id="allocation-latency">—</span> <small>ms</small></dd></div>
+                    <div><dt>成功分配的总耗时</dt><dd><span id="allocation-total-ms">—</span> <small>ms</small></dd></div>
+                    <div><dt>累计分配失败</dt><dd><span id="failures">—</span> <small>次</small></dd></div>
+                    <div><dt>预取时未被接收的号段</dt><dd><span id="prefetch-discards">—</span> <small>段</small></dd></div>
+                    <div><dt>雪花时钟回拨</dt><dd><span id="rollbacks">—</span> <small>次</small></dd></div>
+                </dl>
+            </section>
+        </div>
+    </div>
+    <footer><span><i class="dot" id="footer-dot"></i>最近成功采样 <time id="updated">—</time></span><span>统计范围 · 单个服务实例</span></footer>
+</main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+        <div class="panel-heading"><h2 id="settings-title">连接设置</h2><button class="icon-button" id="close-settings" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+        <label for="token">访问令牌</label><input type="password" id="token" placeholder="输入 Rain 访问令牌" autocomplete="off" spellcheck="false" maxlength="8192">
+        <p>启用认证的实例需要读取令牌。令牌仅保留在当前页面内存中，未启用认证时可留空。</p>
+        <div class="dialog-actions"><button class="secondary" id="cancel-settings" type="button">取消</button><button class="primary" type="submit">应用并连接</button></div>
+    </form>
+</dialog>
+</body>
+</html>
