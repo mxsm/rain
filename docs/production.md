@@ -118,6 +118,12 @@ Legacy GET endpoints remain available for compatibility but are deprecated. All 
 
 ## Observability
 
+Open `/monitor/index.html` on a Rain instance to view its server-side segment and Snowflake generation counters. When authentication is enabled, enter a generation/read token from `RAIN_UID_TOKENS`. The page keeps the token in memory until you reload or close it.
+
+Select **生成器详情** or open `/monitor/index.html#generators` for cache occupancy and evictions, segment allocation failures, and the Snowflake worker ID and clock rollback count. The monitor opens in dark mode by default. Use the theme button to save a light or dark preference in the browser.
+
+The monitor samples every five seconds by default. The throughput chart starts when the tab opens and needs two samples from the same process to calculate IDs per second. For a stable view in Kubernetes, connect to one pod directly. For fleet-wide trends or history across restarts, scrape each replica's Prometheus endpoint.
+
 Actuator endpoints:
 
 - `/actuator/health/liveness`

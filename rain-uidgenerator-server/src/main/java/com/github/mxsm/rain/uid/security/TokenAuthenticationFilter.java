@@ -21,6 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String API_KEY_HEADER = "X-API-Key";
+    private static final Set<String> MONITOR_ASSETS = Set.of(
+        "/monitor/index.html", "/monitor/monitor.css", "/monitor/monitor.js", "/monitor/chart.js", "/monitor/theme.js");
 
     static final String ADMIN_AUTHENTICATED = TokenAuthenticationFilter.class.getName() + ".adminAuthenticated";
 
@@ -37,6 +39,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = pathWithinApplication(request);
         return !properties.isEnabled()
+            || (("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod())) && MONITOR_ASSETS.contains(path))
             || path.equals("/actuator/health") || path.startsWith("/actuator/health/")
             || path.equals("/actuator/info");
     }

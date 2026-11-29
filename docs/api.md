@@ -113,6 +113,26 @@ Authorization: Bearer <token>
 
 Returns timestamp, machine ID, and sequence.
 
+## Generator monitoring
+
+```http
+GET /api/v1/monitor
+Authorization: Bearer <token>
+```
+
+This read-only endpoint returns one server process's current metrics in the standard success envelope. With authentication enabled, a generation/read token or an admin token is required. Taking a snapshot consumes no IDs or segments.
+
+| Field in `data` | Meaning |
+| --- | --- |
+| `timestamp`, `instanceId`, `uptimeSeconds` | Server time in Unix milliseconds, process instance identifier and JVM uptime in seconds. |
+| `segment.generated`, `snowflake.generated` | Successful server UID generations since startup, excluding IDs issued from an SDK's local segment cache or local Snowflake generator. |
+| `segment.allocationCount`, `segment.allocationTotalMillis` | Successful segment reservation calls and their cumulative duration in milliseconds. A call can reserve multiple segments. |
+| `segment.allocationFailures`, `segment.discarded` | Failed reservation calls and prefetched segments that a panel could not accept. |
+| `segment.cache` | Current `panels` and `aliases`, each bounded by `capacity`. Cumulative totals include `panelEvictions`, `aliasEvictions` and `discardedSegments` on retired panels. |
+| `snowflake.clockRollbacks`, `snowflake.workerId` | Clock rollback events since startup and the assigned worker ID (`-1` before assignment). |
+
+To calculate IDs per second, divide the change in a generation counter by the elapsed time in seconds between two samples with the same `instanceId`. Start a new series when that identifier changes.
+
 ## Decimal-string IDs for JavaScript
 
 Consumers can opt into the following v2 routes. They use the same authentication, error envelope and cache policy as v1. The v1 routes keep their numeric fields. Create business codes through the existing v1 registration route.
